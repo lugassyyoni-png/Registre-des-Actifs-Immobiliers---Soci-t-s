@@ -1347,7 +1347,7 @@ html, body {
   }
 
   function docTypeLabel(t){
-    return { avis: "Avis d'échéance", quittance: 'Quittance', rappel: 'Rappel de loyer', revision: 'Révision de loyer', taxe_fonciere: 'Refacturation taxe foncière' }[t] || t;
+    return { avis: "Avis d'échéance", quittance: 'Quittance', rappel: 'Rappel de loyer', revision: 'Révision de loyer', taxe_fonciere: 'Refacturation taxe foncière', regularisation_charges: 'Régularisation des charges', document_libre: 'Document rédigé par l\'assistant' }[t] || t;
   }
 
   function renderDocHistory(p){
@@ -2928,8 +2928,349 @@ const menuToggle = document.getElementById('menu-toggle');
   // Google validée (voir le script en haut de page) : c'est ce jeton, envoyé
   // à chaque requête, que le backend doit vérifier pour restreindre l'accès
   // aux adresses autorisées.
-  window.startApp = load;
-  if (window.__pendingAppStart) { load(); }
+
+  // =====================================================================
+  // ASSISTANT IA — bouton fixe en haut à droite + panneau de conversation.
+  // Le panneau vit en dehors de #sci-app (que render() réécrit en entier)
+  // pour que la saisie et l'historique ne soient jamais effacés.
+  // L'assistant ne fait que PROPOSER : chaque action demande un clic.
+  // =====================================================================
+  let aiOpen = false;
+  let aiBusy = false;
+  let aiMessages = []; // {role:'user'|'assistant'|'note', text, actions?, sources?}
+  let aiInitDone = false;
+  const AI_DOC_TYPES = ['avis','quittance','rappel','revision','taxe_fonciere','regularisation_charges'];
+
+  function aiFormat(text){
+    let h = esc(text || '');
+    h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    h = h.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">lien</a>');
+    h = h.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    h = h.replace(/^#{1,4}\s*(.+)$/gm, '<strong>$1</strong>');
+    h = h.replace(/^\s*[-*•]\s+(.+)$/gm, '<span class="ai-li">$1</span>');
+    h = h.replace(/(<span class="ai-li">[^\n]*<\/span>)\n/g, '$1');
+    return h.replace(/\n/g, '<br>');
+  }
+
+  function aiPropLabel(id){
+    const p = properties.find(x => x.id === id);
+    return p ? propLabel(p) : '';
+  }
+
+  function aiActionHtml(a, mi, ai){
+    const done = a._done ? `<div class="ai-act-done">${aiFormat(a._done)}</div>` : '';
+    const dis = (a._done || a._busy) ? 'disabled' : '';
+    const btnLabel = a._busy ? 'En cours…' : null;
+    const where = a.propertyId ? `<div class="ai-act-where">${esc(aiPropLabel(a.propertyId) || 'Bien introuvable : ' + a.propertyId)}</div>` : '';
+    if (a.type === 'generer_document') {
+      const per = a.docType === 'taxe_fonciere' || a.docType === 'regularisation_charges' || a.docType === 'revision'
+        ? (a.annee || '')
+        : (a.periodType === 'trimestre' ? `T${a.trimestre} ${a.annee}` : `${String(a.mois||'').padStart(2,'0')}/${a.annee}`);
+      return `<div class="ai-act"><div class="ai-act-title">📄 ${esc(a.libelle || (docTypeLabel(a.docType) + ' ' + per))}</div>${where}
+        <button class="ai-btn" data-ai-act="${mi}:${ai}" ${dis}>${btnLabel || 'Générer (PDF + brouillon Gmail)'}</button>${done}</div>`;
+    }
+    if (a.type === 'document_libre') {
+      return `<div class="ai-act"><div class="ai-act-title">✍️ ${esc(a.libelle || a.titre || 'Document')}</div>${where}
+        ${a.destinataire ? `<div class="ai-act-meta">À : ${esc(a.destinataire).replace(/\n/g, ', ')}</div>` : ''}
+        <details><summary>Lire le texte</summary><div class="ai-act-preview">${aiFormat(a.corps || '')}${a.signataire ? '<br><br>' + esc(a.signataire) : ''}</div></details>
+        ${a.email_destinataire ? `<div class="ai-act-meta">Brouillon Gmail vers ${esc(a.email_destinataire)}</div>` : ''}
+        <button class="ai-btn" data-ai-act="${mi}:${ai}" ${dis}>${btnLabel || (a.email_destinataire ? 'Créer le PDF et le brouillon' : 'Créer le PDF')}</button>${done}</div>`;
+    }
+    if (a.type === 'modifier_fiche') {
+      const p = properties.find(x => x.id === a.propertyId);
+      const ch = a.changements || {};
+      const rows = Object.keys(ch).map(k => {
+        const ok = p && Object.prototype.hasOwnProperty.call(p, k) && k !== 'id' && (typeof ch[k] !== 'object' || ch[k] === null) && (typeof p[k] !== 'object' || p[k] === null);
+        return `<tr><td>${ok ? `<input type="checkbox" data-ai-chk="${mi}:${ai}:${esc(k)}" checked ${dis}>` : '✕'}</td><td>${esc(k)}</td>
+          <td class="ai-old">${esc(p ? String(p[k] ?? '') : '')}</td><td class="ai-new">${esc(String(ch[k] ?? ''))}${ok ? '' : ' <em>(champ non modifiable)</em>'}</td></tr>`;
+      }).join('');
+      return `<div class="ai-act"><div class="ai-act-title">✏️ ${esc(a.libelle || 'Modifier la fiche')}</div>${where}
+        <table class="ai-tbl"><tr><th></th><th>Champ</th><th>Actuel</th><th>Proposé</th></tr>${rows}</table>
+        <button class="ai-btn" data-ai-act="${mi}:${ai}" ${dis || (p ? '' : 'disabled')}>${btnLabel || 'Appliquer les champs cochés'}</button>${done}</div>`;
+    }
+    return '';
+  }
+
+  function aiRender(){
+    const list = document.getElementById('ai-msgs');
+    if (!list) return;
+    const ctx = document.getElementById('ai-ctx');
+    if (ctx) ctx.textContent = (viewMode === 'detail' && selectedId) ? ('Bien ouvert : ' + aiPropLabel(selectedId)) : 'Tous les biens';
+    if (!aiMessages.length) {
+      list.innerHTML = `<div class="ai-empty">Posez une question sur vos biens, demandez un document ou une recherche.<br><br>
+        <em>Ex. « Quand finit le crédit de Nogent ? », « Fais la quittance du T3 », « Rédige une relance au locataire de Montreuil », « Quel est le dernier ILC publié ? »</em></div>`;
+    } else {
+      list.innerHTML = aiMessages.map((m, mi) => {
+        if (m.role === 'note') return `<div class="ai-note">${aiFormat(m.text)}</div>`;
+        if (m.role === 'user') return `<div class="ai-msg ai-user">${aiFormat(m.text)}</div>`;
+        const src = (m.sources && m.sources.length) ? `<div class="ai-src">Sources : ${m.sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.titre)}</a>`).join(' · ')}</div>` : '';
+        const acts = (m.actions || []).map((a, ai) => aiActionHtml(a, mi, ai)).join('');
+        return `<div class="ai-msg ai-bot">${aiFormat(m.text)}${src}${acts}</div>`;
+      }).join('') + (aiBusy ? '<div class="ai-msg ai-bot ai-wait">Réflexion en cours…</div>' : '');
+    }
+    list.scrollTop = list.scrollHeight;
+    const send = document.getElementById('ai-send');
+    if (send) send.disabled = aiBusy;
+
+    list.querySelectorAll('[data-ai-act]').forEach(btn => btn.addEventListener('click', () => {
+      const [mi, ai] = btn.dataset.aiAct.split(':').map(Number);
+      aiRunAction(mi, ai);
+    }));
+  }
+
+  function aiHistoryForServer(){
+    const out = [];
+    aiMessages.forEach(m => {
+      let role = m.role === 'assistant' ? 'assistant' : 'user';
+      let text = m.text || '';
+      if (m.role === 'note') text = '[Information du site] ' + text;
+      if (m.role === 'assistant' && m.actions && m.actions.length) {
+        const clean = m.actions.map(a => { const c = Object.assign({}, a); delete c._done; delete c._busy; return c; });
+        text += '\n<<<ACTIONS\n' + JSON.stringify(clean) + '\nACTIONS>>>';
+      }
+      const last = out[out.length - 1];
+      if (last && last.role === role) last.text += '\n\n' + text;
+      else out.push({ role, text });
+    });
+    while (out.length && out[0].role !== 'user') out.shift();
+    return out;
+  }
+
+  async function aiSend(){
+    const input = document.getElementById('ai-input');
+    const q = (input.value || '').trim();
+    if (!q || aiBusy) return;
+    input.value = '';
+    aiMessages.push({ role: 'user', text: q });
+    aiBusy = true; aiRender();
+    try {
+      const res = await fetch(BACKEND_URL, {
+        method: 'POST',
+        body: JSON.stringify({ key: API_KEY, id_token: (window.GOOGLE_ID_TOKEN || ''), action: 'assistant',
+          bienOuvertId: (viewMode === 'detail' && selectedId) ? selectedId : '', messages: aiHistoryForServer() })
+      });
+      const data = await res.json();
+      if (data.error) aiMessages.push({ role: 'note', text: 'Erreur : ' + data.error });
+      else aiMessages.push({ role: 'assistant', text: data.reponse || '', actions: Array.isArray(data.actions) ? data.actions : [], sources: data.sources || [] });
+    } catch(e) {
+      aiMessages.push({ role: 'note', text: 'Erreur réseau : ' + e.message + '. Réessayez.' });
+    }
+    aiBusy = false; aiRender();
+  }
+
+  async function aiRunAction(mi, ai){
+    const a = aiMessages[mi] && aiMessages[mi].actions && aiMessages[mi].actions[ai];
+    if (!a || a._done || a._busy) return;
+    const p = properties.find(x => x.id === a.propertyId);
+
+    if (a.type === 'generer_document') {
+      if (!p) { a._done = 'Bien introuvable.'; aiRender(); return; }
+      if (AI_DOC_TYPES.indexOf(a.docType) === -1) { a._done = 'Type de document inconnu : ' + a.docType; aiRender(); return; }
+      genDocType = a.docType;
+      genYear = parseInt(a.annee, 10) || new Date().getFullYear();
+      if (a.periodType === 'trimestre' && a.trimestre) { genPeriodType = 'trimestre'; genQuarter = String(a.trimestre); }
+      if (a.mois) { genMonth = String(a.mois).padStart(2, '0'); if (a.periodType !== 'trimestre') genPeriodType = 'mois'; }
+      a._busy = true; aiRender();
+      await generateDocument(p); // ouvre l'onglet Gmail dans le geste du clic
+      a._busy = false;
+      a._done = (genMessage || 'Terminé.') + (genDraftUrl ? ` [Ouvrir le brouillon](${genDraftUrl})` : '');
+      aiMessages.push({ role: 'note', text: 'Action « ' + (a.libelle || docTypeLabel(a.docType)) + ' » : ' + (genMessage || 'terminée') });
+      aiRender();
+      return;
+    }
+
+    if (a.type === 'document_libre') {
+      const draftWin = a.email_destinataire ? window.open('', '_blank') : null;
+      a._busy = true; aiRender();
+      try {
+        const res = await fetch(BACKEND_URL, {
+          method: 'POST',
+          body: JSON.stringify({ key: API_KEY, id_token: (window.GOOGLE_ID_TOKEN || ''), action: 'assistantDocument',
+            propertyId: a.propertyId || '', titre: a.titre, destinataire: a.destinataire, corps: a.corps, signataire: a.signataire,
+            email_destinataire: a.email_destinataire, objet_email: a.objet_email, message_email: a.message_email })
+        });
+        const data = await res.json();
+        if (data.error) {
+          a._done = 'Erreur : ' + data.error;
+          if (draftWin && !draftWin.closed) draftWin.close();
+        } else {
+          if (data.draftUrl && draftWin && !draftWin.closed) draftWin.location = data.draftUrl;
+          else if (draftWin && !draftWin.closed) draftWin.close();
+          const pLocal = properties.find(x => x.id === a.propertyId);
+          if (pLocal && data.docEntry) {
+            if (!pLocal.documents) pLocal.documents = [];
+            if (!pLocal.documents.some(d => d && d.lien === data.docEntry.lien)) pLocal.documents.push(data.docEntry);
+          }
+          a._done = `PDF créé${pLocal ? ' et rangé dans l\'onglet Documents' : ''}. [Ouvrir le PDF](${data.docUrl})` + (data.draftUrl ? ` · [Ouvrir le brouillon](${data.draftUrl})` : '');
+          aiMessages.push({ role: 'note', text: 'Document « ' + (a.titre || '') + ' » créé.' });
+          render();
+        }
+      } catch(e) {
+        a._done = 'Erreur réseau : ' + e.message;
+        if (draftWin && !draftWin.closed) draftWin.close();
+      }
+      a._busy = false; aiRender();
+      return;
+    }
+
+    if (a.type === 'modifier_fiche') {
+      if (!p) { a._done = 'Bien introuvable.'; aiRender(); return; }
+      const applied = [];
+      document.querySelectorAll(`[data-ai-chk^="${mi}:${ai}:"]`).forEach(chk => {
+        if (!chk.checked) return;
+        const k = chk.dataset.aiChk.split(':').slice(2).join(':');
+        const target = properties.find(x => x.id === a.propertyId);
+        if (!target || !Object.prototype.hasOwnProperty.call(target, k) || k === 'id') return;
+        let v = a.changements[k];
+        if (v !== null && typeof v === 'object') return;
+        if (typeof target[k] === 'number') { const n = parseNum(v); if (n === null) return; v = n; }
+        if (typeof target[k] === 'boolean') v = (v === true || v === 'true' || v === 'oui');
+        target[k] = v;
+        applied.push(k);
+      });
+      if (!applied.length) { a._done = 'Aucun champ appliqué.'; aiRender(); return; }
+      touchedPropertyIds.add(p.id);
+      render();
+      a._busy = true; aiRender();
+      const ok = await save();
+      a._busy = false;
+      a._done = ok ? ('Fiche mise à jour et enregistrée : ' + applied.join(', ') + '.') : 'Modifié à l\'écran mais la sauvegarde a échoué. Vérifiez le message en haut de page.';
+      aiMessages.push({ role: 'note', text: 'Champs modifiés sur la fiche : ' + applied.join(', ') });
+      aiRender();
+    }
+  }
+
+  function initAssistant(){
+    if (aiInitDone) return;
+    aiInitDone = true;
+    const style = document.createElement('style');
+    style.textContent = `
+      #ai-fab { position: fixed; top: 22px; right: 24px; z-index: 9000; height: 40px; border-radius: 999px; padding: 0 16px 0 12px; gap: 8px;
+        background: #1C2333; color: #F3E3BF; border: 2px solid #B08D57; cursor: pointer; display: flex; align-items: center;
+        font: 600 13.5px -apple-system, Helvetica, Arial, sans-serif; white-space: nowrap; box-shadow: 0 3px 10px rgba(28,35,51,.28); }
+      #ai-fab:hover { background: #2A3450; }
+      #ai-fab svg { width: 18px; height: 18px; flex: none; }
+      #ai-fab .ai-lbl-court { display: none; }
+      #ai-fab .ai-badge { background: #B08D57; color: #fff; font-size: 10px; font-weight: 700; border-radius: 999px; padding: 2px 7px; letter-spacing: .3px; }
+      #ai-tip { position: fixed; top: 72px; right: 24px; z-index: 9002; background: #FFFEFB; color: #1C2333; border: 1px solid #DCD2B8; border-radius: 12px;
+        padding: 12px 30px 12px 14px; width: 280px; font: 13px/1.45 -apple-system, Helvetica, Arial, sans-serif; box-shadow: 0 8px 24px rgba(28,35,51,.18); }
+      #ai-tip::before { content: ''; position: absolute; top: -7px; right: 40px; width: 12px; height: 12px; background: #FFFEFB;
+        border-left: 1px solid #DCD2B8; border-top: 1px solid #DCD2B8; transform: rotate(45deg); }
+      #ai-tip b { display: block; margin-bottom: 3px; }
+      #ai-tip .ai-tip-go { margin-top: 8px; color: #8A6A35; font-weight: 600; cursor: pointer; background: none; border: none; padding: 0; font-size: 13px; }
+      #ai-tip .ai-tip-x { position: absolute; top: 6px; right: 8px; background: none; border: none; color: #948B72; font-size: 15px; cursor: pointer; }
+      #ai-panel { position: fixed; top: 0; right: 0; height: 100vh; height: 100dvh; width: 420px; max-width: 100vw; z-index: 9001;
+        background: #FBF7EE; border-left: 1px solid #DCD2B8; box-shadow: -6px 0 24px rgba(28,35,51,.18); display: none; flex-direction: column;
+        font-family: -apple-system, Helvetica, Arial, sans-serif; color: #1C2333; }
+      #ai-panel.open { display: flex; }
+      #ai-panel .ai-head { padding: 14px 16px 10px; border-bottom: 1px solid #E5DCC5; border-top: 3px solid #B08D57; }
+      #ai-panel .ai-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      #ai-panel .ai-title { font-family: 'Fraunces', Georgia, serif; font-size: 18px; }
+      #ai-panel .ai-ctx { font-size: 11.5px; color: #948B72; margin-top: 3px; }
+      #ai-panel .ai-head button { background: none; border: 1px solid #DCD2B8; border-radius: 8px; padding: 5px 9px; font-size: 12px; cursor: pointer; color: #1C2333; }
+      #ai-msgs { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+      #ai-panel .ai-empty { font-size: 13px; color: #6F6852; line-height: 1.5; }
+      #ai-panel .ai-msg { font-size: 13.5px; line-height: 1.5; padding: 9px 12px; border-radius: 12px; max-width: 92%; word-wrap: break-word; }
+      #ai-panel .ai-user { align-self: flex-end; background: #1C2333; color: #FBF7EE; border-bottom-right-radius: 4px; }
+      #ai-panel .ai-user a { color: #E6CFA0; }
+      #ai-panel .ai-bot { align-self: flex-start; background: #FFFEFB; border: 1px solid #E5DCC5; border-bottom-left-radius: 4px; }
+      #ai-panel .ai-bot a { color: #8A6A35; }
+      #ai-panel .ai-wait { color: #948B72; font-style: italic; }
+      #ai-panel .ai-li { display: block; padding-left: 14px; position: relative; }
+      #ai-panel .ai-li::before { content: '•'; position: absolute; left: 3px; color: #B08D57; }
+      #ai-panel .ai-note { font-size: 11.5px; color: #948B72; text-align: center; }
+      #ai-panel .ai-src { font-size: 11px; color: #948B72; margin-top: 8px; }
+      #ai-panel .ai-act { margin-top: 10px; border: 1px solid #DCD2B8; border-radius: 10px; padding: 9px 10px; background: #FBF7EE; }
+      #ai-panel .ai-act-title { font-weight: 600; font-size: 13px; }
+      #ai-panel .ai-act-where, #ai-panel .ai-act-meta { font-size: 11.5px; color: #6F6852; margin-top: 3px; }
+      #ai-panel .ai-act details { margin-top: 6px; font-size: 12px; }
+      #ai-panel .ai-act summary { cursor: pointer; color: #8A6A35; }
+      #ai-panel .ai-act-preview { margin-top: 6px; padding: 8px; background: #FFFEFB; border-radius: 6px; max-height: 260px; overflow-y: auto; }
+      #ai-panel .ai-act-done { margin-top: 6px; font-size: 12px; color: #2E6B48; }
+      #ai-panel .ai-btn { margin-top: 8px; background: #1C2333; color: #FBF7EE; border: none; border-radius: 8px; padding: 7px 12px; font-size: 12.5px; cursor: pointer; }
+      #ai-panel .ai-btn:disabled { background: #B9B3A2; cursor: default; }
+      #ai-panel .ai-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
+      #ai-panel .ai-tbl td, #ai-panel .ai-tbl th { border-bottom: 1px solid #E5DCC5; padding: 4px; text-align: left; vertical-align: top; }
+      #ai-panel .ai-old { color: #948B72; text-decoration: line-through; }
+      #ai-panel .ai-new { color: #2E6B48; font-weight: 600; }
+      #ai-panel .ai-foot { padding: 10px 12px 14px; border-top: 1px solid #E5DCC5; display: flex; gap: 8px; align-items: flex-end; }
+      #ai-input { flex: 1; resize: none; border: 1px solid #DCD2B8; border-radius: 10px; padding: 9px 10px; font-size: 14px; font-family: inherit;
+        background: #FFFEFB; color: #1C2333; min-height: 40px; max-height: 140px; }
+      #ai-send { background: #B08D57; color: #fff; border: none; border-radius: 10px; padding: 10px 14px; font-size: 13px; cursor: pointer; }
+      #ai-send:disabled { background: #CFC3A6; }
+      @media (max-width: 600px) { #ai-panel { width: 100vw; } #ai-fab { top: 88px; right: 12px; height: 36px; font-size: 12.5px; padding: 0 12px 0 10px; }
+        #ai-fab .ai-lbl-long { display: none; } #ai-fab .ai-lbl-court { display: inline; } #ai-tip { top: 132px; right: 12px; width: calc(100vw - 24px); max-width: 300px; } }
+    `;
+    document.head.appendChild(style);
+
+    const fab = document.createElement('button');
+    fab.id = 'ai-fab';
+    fab.title = 'Assistant IA';
+    fab.setAttribute('aria-label', 'Ouvrir l\'assistant IA');
+    // Annonce de la nouveauté : badge « NOUVEAU » pendant 7 jours après le premier
+    // passage, bulle d'explication une seule fois (mémorisé dans ce navigateur).
+    let premierPassage = null, bulleVue = false;
+    try {
+      premierPassage = parseInt(localStorage.getItem('ai_premier_passage') || '', 10) || null;
+      if (!premierPassage) { premierPassage = Date.now(); localStorage.setItem('ai_premier_passage', String(premierPassage)); }
+      bulleVue = localStorage.getItem('ai_bulle_vue') === '1';
+    } catch(e) { premierPassage = Date.now(); }
+    const badge = (Date.now() - premierPassage) < 7 * 86400000 ? '<span class="ai-badge">NOUVEAU</span>' : '';
+    fab.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z" opacity=".75"/></svg>'
+      + '<span class="ai-lbl-long">Demander à l\'assistant</span><span class="ai-lbl-court">Assistant</span>' + badge;
+    document.body.appendChild(fab);
+
+    let tip = null;
+    function fermerBulle(){
+      if (tip) { tip.remove(); tip = null; }
+      try { localStorage.setItem('ai_bulle_vue', '1'); } catch(e) {}
+    }
+    if (!bulleVue) {
+      tip = document.createElement('div');
+      tip.id = 'ai-tip';
+      tip.innerHTML = '<button class="ai-tip-x" aria-label="Fermer">✕</button><b>Nouveau : l\'assistant IA</b>Posez une question sur un bien, demandez une quittance, un courrier ou une recherche.<br><button class="ai-tip-go">Essayer →</button>';
+      document.body.appendChild(tip);
+      tip.querySelector('.ai-tip-x').addEventListener('click', fermerBulle);
+      tip.querySelector('.ai-tip-go').addEventListener('click', () => { fermerBulle(); toggle(true); });
+    }
+
+    const panel = document.createElement('div');
+    panel.id = 'ai-panel';
+    panel.innerHTML = `
+      <div class="ai-head"><div class="ai-head-row"><div class="ai-title">Assistant</div>
+        <div><button id="ai-reset" title="Effacer la conversation">Nouvelle conversation</button> <button id="ai-close" aria-label="Fermer">✕</button></div></div>
+        <div class="ai-ctx" id="ai-ctx"></div></div>
+      <div id="ai-msgs"></div>
+      <div class="ai-foot"><textarea id="ai-input" rows="1" placeholder="Votre question…"></textarea><button id="ai-send">Envoyer</button></div>`;
+    document.body.appendChild(panel);
+
+    function toggle(open){
+      aiOpen = open;
+      panel.classList.toggle('open', aiOpen);
+      fab.style.display = aiOpen ? 'none' : 'flex';
+      if (aiOpen) { fermerBulle(); aiRender(); setTimeout(() => document.getElementById('ai-input').focus(), 50); }
+    }
+    fab.addEventListener('click', () => toggle(true));
+    document.getElementById('ai-close').addEventListener('click', () => toggle(false));
+    document.getElementById('ai-reset').addEventListener('click', () => { if (aiBusy) return; aiMessages = []; aiRender(); });
+    document.getElementById('ai-send').addEventListener('click', aiSend);
+    const input = document.getElementById('ai-input');
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); aiSend(); } });
+    input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; });
+  }
+
+  // Met à jour la mention « Bien ouvert » du panneau quand on navigue dans le site
+  const __renderSansAssistant = render;
+  render = function(){
+    __renderSansAssistant();
+    if (aiOpen) {
+      const ctx = document.getElementById('ai-ctx');
+      if (ctx) ctx.textContent = (viewMode === 'detail' && selectedId) ? ('Bien ouvert : ' + aiPropLabel(selectedId)) : 'Tous les biens';
+    }
+  };
+
+  window.startApp = function(){ initAssistant(); return load(); };
+  if (window.__pendingAppStart) { initAssistant(); load(); }
 })();
 </script>
 </body>
