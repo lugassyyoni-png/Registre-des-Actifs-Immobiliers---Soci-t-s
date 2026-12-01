@@ -461,7 +461,7 @@ html, body {
   function blankProp(sciId){
     return { id: uid('p'), sci_id: sciId, nom:'', ville:'', adresse:'', code_postal:'', photo_url:'',
       valeur:'', prix_achat:'', date_acquisition:'', frais_agence:'', frais_agence_type:'', frais_notaire:'', credit_banque:'', credit_numero:'', credit_montant:'', credit_mensualite:'', credit_taux:'', credit_teg:'', credit_duree_mois:'', credit_type_remboursement:'', credit_date_depart:'', credit_frais_dossier:'', credit_frais_garantie:'', credit_type_garantie:'', credit_registre: {},
-      locataire_nom:'', locataire_contact:'', locataire_email:'', locataire_telephone:'',
+      locataire_nom:'', locataire_civilite:'', locataire_contact:'', locataire_email:'', locataire_telephone:'',
       loyer:'', charges_mensuelles:'', echeance:'', statut_paiement:'unknown', loyer_registre: {},
       revision_indice_type:'', revision_indice_valeur:'', revision_indice_trimestre:'', revision_date_prochaine:'', derniere_revision: null,
       bail_duree:'', bail_date_signature:'', bail_signataires:'', bail_loyer_mensuel:'',
@@ -618,7 +618,7 @@ html, body {
         periodeDebut: formatDateFRLong(new Date(rev.date_effet)),
         bailleur: { nom: sci.nom || '', adresse: sci.adresse_siege || '', emailEnvoi: sci.email_envoi || '', emailCc: sci.email_cc || '' },
         bien: { adresse: p.adresse || '', codePostal: p.code_postal || '', ville: p.ville || '' },
-        locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '' },
+        locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '', civilite: p.locataire_civilite || '' },
         revision: {
           indiceType: rev.indice_type || '',
           ancienIndiceValeur: rev.ancien_indice_valeur || '',
@@ -641,7 +641,7 @@ html, body {
         periode: periodeForHistory,
         bailleur: { nom: sci.nom || '', adresse: sci.adresse_siege || '', emailEnvoi: sci.email_envoi || '', emailCc: sci.email_cc || '' },
         bien: { adresse: p.adresse || '', codePostal: p.code_postal || '', ville: p.ville || '' },
-        locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '' },
+        locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '', civilite: p.locataire_civilite || '' },
         taxeFonciere: { annee: genYear, montant: montantTaxe }
       };
     } else if (genDocType === 'regularisation_charges') {
@@ -657,7 +657,7 @@ html, body {
         periode: periodeForHistory,
         bailleur: { nom: sci.nom || '', adresse: sci.adresse_siege || '', emailEnvoi: sci.email_envoi || '', emailCc: sci.email_cc || '' },
         bien: { adresse: p.adresse || '', codePostal: p.code_postal || '', ville: p.ville || '' },
-        locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '' },
+        locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '', civilite: p.locataire_civilite || '' },
         regularisationCharges: { annee: genYear, provisions: provisionsAn, reelles: chargesReelles, solde: solde }
       };
     } else {
@@ -680,7 +680,7 @@ html, body {
         periodeCourte: formatDateFRShort(start) + ' au ' + formatDateFRShort(end),
         bailleur: { nom: sci.nom || '', adresse: sci.adresse_siege || '', emailEnvoi: sci.email_envoi || '', emailCc: sci.email_cc || '' },
         bien: { adresse: p.adresse || '', codePostal: p.code_postal || '', ville: p.ville || '' },
-        locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '' },
+        locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '', civilite: p.locataire_civilite || '' },
         montants: { loyerHT: amounts.loyerHT, charges: amounts.charges, tva: amounts.tva, totalTTC: amounts.totalTTC, tvaTauxPct: tvaTauxPct }
       };
     }
@@ -1477,6 +1477,7 @@ html, body {
     if (tab === 'location') {
       return fieldsPanel(p, [
         { key: 'locataire_nom', label: 'Identité / raison sociale' },
+        { key: 'locataire_civilite', label: 'Civilité (formule d\'appel du mail)', type: 'select', options: [['', 'Non renseigné (Madame, Monsieur)'], ['Monsieur', 'Monsieur'], ['Madame', 'Madame'], ['Madame, Monsieur', 'Madame, Monsieur']] },
         { key: 'locataire_contact', label: 'Contact / adresse' },
         { key: 'locataire_email', label: 'Email', type: 'copy' },
         { key: 'locataire_telephone', label: 'Téléphone' }
