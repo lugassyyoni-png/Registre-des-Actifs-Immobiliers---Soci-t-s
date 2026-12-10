@@ -1419,7 +1419,7 @@ html, body {
       ['credit_frais_dossier','Frais de dossier'], ['credit_frais_garantie','Frais de garantie'], ['credit_type_garantie','Type de garantie'],
       ['prix_achat',"Prix d'achat"], ['date_acquisition',"Date d'acquisition"], ['frais_agence',"Frais d'agence"], ['frais_notaire','Frais de notaire'], ['valeur','Valeur estimée'],
       ['assurance_nom','Assureur'], ['assurance_police','N° de police'],
-      ['syndic_nom','Syndic'], ['syndic_contact','Contact syndic'], ['charges_copro','Charges de copro (an)'],
+      ['syndic_nom','Syndic'], ['syndic_contact','Contact syndic'], ['charges_copro_trim','Charges de copro (trimestre)'],
       ['taxe_fonciere_montant','Taxe foncière — montant']
     ];
     // On ne propose que ce qui apporte vraiment quelque chose : un champ vide
@@ -1434,14 +1434,19 @@ html, body {
       'loyer','charges_mensuelles','bail_loyer_mensuel','bail_depot_garantie','bail_droit_entree','bail_surface',
       'revision_indice_valeur','credit_montant','credit_taux','credit_teg','credit_duree_mois','credit_mensualite',
       'credit_frais_dossier','credit_frais_garantie','prix_achat','frais_agence','frais_notaire','valeur',
-      'charges_copro','taxe_fonciere_montant'
+      'charges_copro_trim','taxe_fonciere_montant'
     ]);
     const leadingAmount = str => {
       const m = String(str||'').match(/\d[\d .]*(?:,\d+)?/);
       return m ? parseNum(m[0]) : null;
     };
     const rows = fieldsToReview.map(([key,label]) => {
-      const found = docAnalysisResult[key];
+      ensureCoproTrim(p);
+      let found = docAnalysisResult[key];
+      // Ancien format du backend : montant annuel -> on le ramène au trimestre.
+      if (key === 'charges_copro_trim' && norm(found) === '' && norm(docAnalysisResult.charges_copro) !== '' && parseNum(docAnalysisResult.charges_copro)) {
+        found = String(Math.round(parseNum(docAnalysisResult.charges_copro) / 4 * 100) / 100).replace('.', ',');
+      }
       if (found === undefined || found === null || norm(found) === '') return '';
       const current = norm(p[key]);
       const foundNorm = norm(found);
