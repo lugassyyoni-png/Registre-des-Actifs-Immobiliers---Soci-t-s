@@ -2795,17 +2795,25 @@ const menuToggle = document.getElementById('menu-toggle');
             // 1. Indice de base : on le retrouve tout seul s'il manque
             let baseVal = parseNum(p.revision_indice_valeur);
             let baseTrim = p.revision_indice_trimestre || '';
+            // Lecture tolérante du trimestre : « T2 2025 », « 2ème trimestre 2025 », « 2025-Q2 »…
+            const parseTrim = (t) => {
+              const str = String(t || '');
+              const y = str.match(/(20\d{2})/);
+              const q = str.match(/(?:^|[^\d])([1-4])(?!\d)/) || str.match(/Q([1-4])/i);
+              return (y && q) ? { y: parseInt(y[1],10), q: parseInt(q[1],10) } : null;
+            };
+            const baseT = parseTrim(baseTrim);
             if (!baseVal || !baseTrim) {
-              const base = await lookupInsee(baseTrim);
+              const base = await lookupInsee(baseT ? (baseT.y + '-Q' + baseT.q) : '');
               baseVal = parseNum(base.valeur);
               baseTrim = formatTrimestreFr(base.trimestre);
               p.revision_indice_valeur = base.valeur;
               p.revision_indice_trimestre = baseTrim;
             }
             // 2. Nouvel indice : même trimestre, un an plus tard
-            const m = String(baseTrim).toUpperCase().match(/^T([1-4])\s*(\d{4})$/);
-            if (!m) throw new Error("Trimestre de l'indice de base illisible (" + baseTrim + ").");
-            const newTrimInsee = (parseInt(m[2],10) + 1) + '-Q' + m[1];
+            const bt = parseTrim(baseTrim);
+            if (!bt) throw new Error("Trimestre de l'indice de base illisible (" + baseTrim + ").");
+            const newTrimInsee = (bt.y + 1) + '-Q' + bt.q;
             const nouveau = await lookupInsee(newTrimInsee);
             const newVal = parseNum(nouveau.valeur);
             const loyerActuel = parseNum(p.loyer);
@@ -2813,7 +2821,7 @@ const menuToggle = document.getElementById('menu-toggle');
             // 3. Calcul : loyer × nouvel indice / indice de base
             const newLoyer = Math.round(loyerActuel * newVal / baseVal * 100) / 100;
             const dateTxt = p.revision_date_prochaine ? new Date(p.revision_date_prochaine).toLocaleDateString('fr-FR') : "aujourd'hui";
-            const trimTxt = formatTrimestreFr(nouveau.trimestre);
+            const nt = parseTrim(nouveau.trimestre); const trimTxt = nt ? (nt.q + (nt.q === 1 ? 'er' : 'ème') + ' trimestre ' + nt.y) : formatTrimestreFr(nouveau.trimestre);
             say('');
             if (!window.confirm(`Révision effective au ${dateTxt}\n\nIndice ${p.revision_indice_type} : ${baseVal} (${baseTrim}) → ${newVal} (${trimTxt})\nLoyer annuel HT : ${loyerActuel.toLocaleString('fr-FR')} € → ${newLoyer.toLocaleString('fr-FR')} €\n\nAppliquer cette révision ?`)) { revStartBtn.disabled = false; render(); return; }
             appliquerRevision(String(nouveau.valeur), trimTxt, newLoyer);
