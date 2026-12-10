@@ -634,7 +634,8 @@ html, body {
           nouvelIndiceTrimestre: rev.nouvel_indice_trimestre || '',
           ancienLoyer: parseNum(rev.ancien_loyer) || 0,
           nouveauLoyer: parseNum(rev.nouveau_loyer) || 0,
-          provisionChargesMensuelle: parseNum(p.charges_mensuelles) || 0
+          provisionAvant: provisionAvantRevision(p, rev.date_effet),
+          provisionApres: parseNum(p.charges_mensuelles) || 0
         }
       };
     } else if (genDocType === 'taxe_fonciere') {
@@ -725,6 +726,22 @@ html, body {
       if (draftWin && !draftWin.closed) draftWin.close();
     }
     genBusy = false; render();
+  }
+
+  // Provision sur charges de la dernière mensualité versée avant la date d'effet de la révision
+  function provisionAvantRevision(p, dateEffet){
+    const eff = new Date(dateEffet);
+    let best = null;
+    Object.keys(p.loyer_registre || {}).forEach(y => {
+      Object.keys(p.loyer_registre[y]).forEach(mm => {
+        const e = p.loyer_registre[y][mm];
+        const d = new Date(parseInt(y,10), parseInt(mm,10)-1, 1);
+        if (d < eff && e && e.statut === 'verse' && e.charges !== '' && e.charges != null) {
+          if (!best || d > best.d) best = { d, v: parseNum(e.charges) || 0 };
+        }
+      });
+    });
+    return best ? best.v : 0;
   }
 
   function buildRevisionPrompt(p, sci){
