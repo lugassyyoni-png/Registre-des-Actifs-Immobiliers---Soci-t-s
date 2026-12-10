@@ -633,7 +633,8 @@ html, body {
           nouvelIndiceValeur: rev.nouvel_indice_valeur || '',
           nouvelIndiceTrimestre: rev.nouvel_indice_trimestre || '',
           ancienLoyer: parseNum(rev.ancien_loyer) || 0,
-          nouveauLoyer: parseNum(rev.nouveau_loyer) || 0
+          nouveauLoyer: parseNum(rev.nouveau_loyer) || 0,
+          provisionChargesMensuelle: parseNum(p.charges_mensuelles) || 0
         }
       };
     } else if (genDocType === 'taxe_fonciere') {
