@@ -635,7 +635,8 @@ html, body {
           ancienLoyer: parseNum(rev.ancien_loyer) || 0,
           nouveauLoyer: parseNum(rev.nouveau_loyer) || 0,
           provisionAvant: provisionAvantRevision(p, rev.date_effet),
-          provisionApres: parseNum(p.charges_mensuelles) || 0
+          provisionApres: parseNum(p.charges_mensuelles) || 0,
+          chargesCoproAn: parseNum(p.charges_copro) || 0
         }
       };
     } else if (genDocType === 'taxe_fonciere') {
