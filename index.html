@@ -476,7 +476,7 @@ html, body {
       bail_destination:'', bail_conduit_extraction: false,
       bail_surface:'', bail_tva:'',
       taxe_fonciere_montant:'', taxe_fonciere_historique: [],
-      assurance_nom:'', assurance_police:'', assurance_date:'', assurance_recurrence:'', syndic_nom:'', syndic_contact:'', charges_copro:'',
+      assurance_nom:'', assurance_police:'', assurance_date:'', assurance_recurrence:'', syndic_nom:'', syndic_contact:'', charges_copro:'', charges_copro_trim:'',
       surfaces: [],
       documents:[] };
   }
@@ -636,7 +636,7 @@ html, body {
           nouveauLoyer: parseNum(rev.nouveau_loyer) || 0,
           provisionAvant: provisionAvantRevision(p, rev.date_effet),
           provisionApres: parseNum(p.charges_mensuelles) || 0,
-          chargesCoproAn: parseNum(p.charges_copro) || 0
+          chargesCoproAn: coproAn(p)
         }
       };
     } else if (genDocType === 'taxe_fonciere') {
@@ -656,7 +656,7 @@ html, body {
       };
     } else if (genDocType === 'regularisation_charges') {
       const provisionsAn = (parseNum(p.charges_mensuelles) || 0) * 12;
-      const chargesReelles = parseNum(p.charges_copro) || 0;
+      const chargesReelles = coproAn(p);
       if (!chargesReelles) { if (draftWin) draftWin.close(); genMessage = 'Aucun montant de charges réelles connu pour ce bien.'; render(); return; }
       const solde = chargesReelles - provisionsAn;
       periodeForHistory = String(genYear);
@@ -791,6 +791,19 @@ html, body {
     return isNaN(n) ? null : n;
   }
 
+  // Charges de copropriété : saisies par trimestre (appel de fonds trimestriel),
+  // le total annuel est toujours calculé (trimestre × 4).
+  function ensureCoproTrim(p){
+    if ((p.charges_copro_trim === undefined || p.charges_copro_trim === null || String(p.charges_copro_trim).trim() === '') && parseNum(p.charges_copro)) {
+      p.charges_copro_trim = String(Math.round(parseNum(p.charges_copro) / 4 * 100) / 100).replace('.', ',');
+    }
+  }
+  function coproAn(p){
+    ensureCoproTrim(p);
+    const t = parseNum(p.charges_copro_trim);
+    return t ? Math.round(t * 4 * 100) / 100 : (parseNum(p.charges_copro) || 0);
+  }
+
   function formatMoney(v){
     const n = parseNum(v);
     if (n === null) return esc(v) || '—';
@@ -814,7 +827,7 @@ html, body {
   // charges est trop bas et ne couvre pas la dépense réelle.
   function chargesWarningHtml(p){
     const appelees = parseNum(p.charges_mensuelles);
-    const reelles = parseNum(p.charges_copro);
+    const reelles = coproAn(p);
     if (!appelees || !reelles) return '';
     const appeleesAn = appelees * 12;
     if (appeleesAn >= reelles) return '';
@@ -958,6 +971,7 @@ html, body {
   }
 
   function fieldRow(f, p){
+    if (f.key === 'charges_copro_trim') ensureCoproTrim(p);
     if (f.type === 'checkbox') {
       return `<div class="row"><div class="k">${f.label}</div><div class="v"><label class="sans" style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px;"><input type="checkbox" data-f="${f.key}" ${p[f.key]?'checked':''} style="width:16px; height:16px;"> ${f.checkboxLabel || 'Oui'}</label></div></div>`;
     }
@@ -1004,6 +1018,7 @@ html, body {
   }
 
   function fieldCard(f, p){
+    if (f.key === 'charges_copro_trim') ensureCoproTrim(p);
     let val = p[f.key];
     if (f.type === 'checkbox') {
       return `<div class="id-field"><div class="id-label">${f.label}</div><div class="id-value">${val ? 'Oui' : 'Non'}</div></div>`;
@@ -1687,7 +1702,7 @@ html, body {
           echeanceRow('Renouvellement assurance', 'assurance_date', 'assurance_recurrence', p) +
           fieldRow({key:'syndic_nom', label:'Syndic'}, p) +
           fieldRow({key:'syndic_contact', label:'Contact syndic'}, p) +
-          fieldRow({key:'charges_copro', label:'Charges de copro (an)'}, p) +
+          fieldRow({key:'charges_copro_trim', label:'Charges de copro (trimestre)'}, p) +
           chargesWarningHtml(p);
       }
       const cards = [
@@ -1696,7 +1711,7 @@ html, body {
         echeanceCard('Renouvellement assurance', 'assurance_date', 'assurance_recurrence', p),
         fieldCard({key:'syndic_nom', label:'Syndic'}, p),
         fieldCard({key:'syndic_contact', label:'Contact syndic'}, p),
-        fieldCard({key:'charges_copro', label:'Charges de copro (an)', format: formatMoney}, p)
+        fieldCard({key:'charges_copro_trim', label:'Charges de copro (trimestre)', format: formatMoney}, p)
       ].join('');
       return tabHeader() + `<div class="id-card">${cards}</div>` + chargesWarningHtml(p);
     }
@@ -1832,7 +1847,7 @@ html, body {
 
       if (genDocType === 'regularisation_charges') {
         const provisionsAn = (parseNum(p.charges_mensuelles) || 0) * 12;
-        const chargesReelles = parseNum(p.charges_copro) || 0;
+        const chargesReelles = coproAn(p);
         const solde = chargesReelles - provisionsAn;
         const missingReelles = !chargesReelles;
         const yearsOptions = [currentYear-1, currentYear, currentYear+1].map(y=>`<option value="${y}" ${String(y)===String(genYear)?'selected':''}>${y}</option>`).join('');
@@ -1848,7 +1863,7 @@ html, body {
             <div class="id-field"><div class="id-label">Charges réelles</div><div class="id-value">${chargesReelles ? formatMoney(chargesReelles) : '—'} <span style="font-size:11px; color:#948B72;">(onglet Assurance &amp; copro)</span></div></div>
             <div class="id-field"><div class="id-label">${solde >= 0 ? 'Solde à réclamer au locataire' : 'Solde en faveur du locataire'}</div><div class="id-value"><span style="color:${solde>=0?'#D2543B':'#2E6B48'};">${formatMoney(Math.abs(solde))}</span></div></div>
           </div>
-          ${missingReelles ? `<div class="gen-note" style="color:#B0452E;">Aucun montant de charges réelles connu (onglet Assurance &amp; copro, champ "Charges de copro (an)") — impossible de générer le document.</div>` : ''}
+          ${missingReelles ? `<div class="gen-note" style="color:#B0452E;">Aucun montant de charges réelles connu (onglet Assurance &amp; copro, champ "Charges de copro (trimestre)") — impossible de générer le document.</div>` : ''}
           ${missingEmail ? `<div class="gen-note" style="color:#B0452E;">Aucun email locataire renseigné (onglet Locataire) — impossible de générer le brouillon.</div>` : ''}
           ${!sci.email_envoi ? `<div class="gen-note">Aucun email d'envoi personnalisé pour cette SCI — le brouillon partira de votre adresse Gmail principale.</div>` : ''}
           <button id="gen-submit-btn" class="sans" ${disabled?'disabled':''} style="margin-top:6px; border:none; background:#1C2333; color:#FBF7EE; font-size:13px; padding:10px 18px; cursor:${disabled?'not-allowed':'pointer'}; border-radius:8px; opacity:${disabled?'0.5':'1'};">${genBusy ? 'Génération en cours…' : 'Générer le document et le brouillon Gmail'}</button>
