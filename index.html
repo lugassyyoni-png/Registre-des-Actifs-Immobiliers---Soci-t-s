@@ -2867,7 +2867,7 @@ const menuToggle = document.getElementById('menu-toggle');
             alert('Révision enregistrée. Vous pouvez générer le courrier dans "Générer un document".');
           } catch (e) {
             say('');
-            alert("Révision automatique impossible : " + e.message + "\n\nVous pouvez saisir les valeurs à la main dans le formulaire qui s'ouvre.");
+            alert(/insee_lookup_failed/.test(e.message || '') ? "L'indice INSEE nécessaire à cette révision n'est pas encore publié, il n'y a donc rien à réviser pour le moment.\n\nVous pouvez tout de même saisir les valeurs à la main dans le formulaire qui s'ouvre." : "Révision automatique impossible : " + (e.message || e) + "\n\nVous pouvez saisir les valeurs à la main dans le formulaire qui s'ouvre.");
             revisionFormOpen = true;
             render();
           }
