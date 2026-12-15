@@ -476,7 +476,7 @@ html, body {
       bail_destination:'', bail_conduit_extraction: false,
       bail_surface:'', bail_tva:'',
       taxe_fonciere_montant:'', taxe_fonciere_historique: [],
-      assurance_nom:'', assurance_police:'', assurance_date:'', assurance_recurrence:'', syndic_nom:'', syndic_contact:'', charges_copro:'', charges_copro_trim:'', copro_factures: [], copro_annees: [],
+      assurance_nom:'', assurance_police:'', assurance_date:'', assurance_recurrence:'', syndic_nom:'', syndic_contact:'', charges_copro:'', charges_copro_trim:'', copro_factures: [], copro_annees: [], copro_dossier_id: '',
       surfaces: [],
       documents:[] };
   }
@@ -2812,7 +2812,7 @@ const menuToggle = document.getElementById('menu-toggle');
             const base64 = await fileToB64(file);
             const mime = file.type || 'application/pdf';
             const [up, an] = await Promise.all([
-              call({ action: 'uploadDocument', fileBase64: base64, mimeType: mime, fileName: file.name || 'facture copro' }),
+              call({ action: 'uploadDocument', fileBase64: base64, mimeType: mime, fileName: file.name || 'facture copro', folderId: p.copro_dossier_id || '' }),
               call({ action: 'analyzeCoproFacture', fileBase64: base64, mimeType: mime })
             ]);
             if (up && up.url) line.lien = up.url; else coproError = "Le PDF n'a pas pu être enregistré dans Drive" + (up && up.error ? ' (' + up.error + ')' : '') + '.';
@@ -2851,7 +2851,7 @@ const menuToggle = document.getElementById('menu-toggle');
           coproBusy = true; coproError = ''; render();
           try {
             const base64 = await fileToB64(file);
-            const up = await call({ action: 'uploadDocument', fileBase64: base64, mimeType: file.type || 'application/pdf', fileName: file.name || 'facture copro' });
+            const up = await call({ action: 'uploadDocument', fileBase64: base64, mimeType: file.type || 'application/pdf', fileName: file.name || 'facture copro', folderId: p.copro_dossier_id || '' });
             if (up.url) f.lien = up.url; else coproError = "Échec de l'envoi : " + (up.error || 'réponse inattendue');
           } catch(e) { coproError = 'Erreur : ' + e.message; }
           coproBusy = false; save(); render();
