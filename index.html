@@ -476,7 +476,7 @@ html, body {
       bail_destination:'', bail_conduit_extraction: false,
       bail_surface:'', bail_tva:'',
       taxe_fonciere_montant:'', taxe_fonciere_historique: [],
-      assurance_nom:'', assurance_police:'', assurance_date:'', assurance_recurrence:'', syndic_nom:'', syndic_contact:'', charges_copro:'', charges_copro_trim:'', copro_factures: [],
+      assurance_nom:'', assurance_police:'', assurance_date:'', assurance_recurrence:'', syndic_nom:'', syndic_contact:'', charges_copro:'', charges_copro_trim:'', copro_factures: [], copro_annees: [],
       surfaces: [],
       documents:[] };
   }
@@ -989,11 +989,11 @@ html, body {
           <input type="file" accept="application/pdf,image/*" id="copro-doc-input" style="display:none;" ${coproBusy?'disabled':''}>
         </label>
         <button id="copro-add-btn" class="sans" style="font-size:12.5px; border:1px solid #DCD2B8; background:#FFFEFB; padding:8px 14px; cursor:pointer; border-radius:8px;">+ Saisie manuelle</button>
+        <button id="copro-year-btn" class="sans" style="font-size:12.5px; border:1px solid #DCD2B8; background:#FFFEFB; padding:8px 14px; cursor:pointer; border-radius:8px;">+ Année</button>
       </div>
       ${coproBusy ? `<div class="gen-note" style="color:#2E6B48; font-weight:600;">⏳ Lecture du document en cours, patientez…</div>` : ''}
       ${coproError ? `<div class="gen-note" style="color:#B0452E;">${esc(coproError)}</div>` : ''}
       ${aPayer.length ? `<div class="gen-note" style="margin-top:0; color:#C9711F; font-weight:600;">${aPayer.length} à payer · ${formatMoney(totalDu)}</div>` : ''}`;
-    if (!list.length) return bar + `<div class="gen-note" style="margin-top:0;">Aucune facture enregistrée.</div>`;
     const inpStyle = 'border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 8px; border-radius:6px; font-size:13px; min-width:0;';
     const rowHtml = f => {
       const paid = f.statut === 'paye';
@@ -1030,8 +1030,10 @@ html, body {
     };
     const yearOf = f => ((f.echeance || f.date || '').slice(0,4)) || 'Sans date';
     const years = [];
-    list.forEach(f => { const y = yearOf(f); if (!years.includes(y)) years.push(y); });
     const curYear = String(new Date().getFullYear());
+    [curYear, String(Number(curYear) - 1)].concat(p.copro_annees || []).forEach(y => { if (!years.includes(String(y))) years.push(String(y)); });
+    list.forEach(f => { const y = yearOf(f); if (!years.includes(y)) years.push(y); });
+    years.sort((a,b) => (b === 'Sans date' ? -1 : a === 'Sans date' ? 1 : b.localeCompare(a)));
     const groups = years.map(y => {
       const items = list.filter(f => yearOf(f) === y);
       const paye = items.filter(f => f.statut === 'paye').reduce((t,f) => t + (parseNum(f.montant) || 0), 0);
@@ -1047,7 +1049,7 @@ html, body {
           <span class="sans" style="font-size:12px; color:${nbDu ? '#C9711F' : '#8A8472'}; font-weight:${nbDu ? 600 : 400};">${nbDu ? 'À payer ' + formatMoney(du) + ' (' + nbDu + ')' : 'Tout payé'}</span>
           <span class="sans" style="font-size:12px; color:#8A8472; margin-left:auto;">Total ${formatMoney(paye + du)}</span>
         </div>
-        ${open ? items.map(rowHtml).join('') : ''}
+        ${open ? (items.length ? items.map(rowHtml).join('') : `<div class="gen-note" style="margin:0 0 6px; padding-left:10px;">Aucune facture pour ${esc(y)}.</div>`) + (y !== 'Sans date' ? `<button class="cf-addyear-line sans" data-year="${esc(y)}" style="margin:6px 0 0 10px; border:1px solid #DCD2B8; background:#FFFEFB; font-size:12px; padding:6px 12px; border-radius:6px; cursor:pointer;">+ Ajouter une ligne en ${esc(y)}</button>` : '') : ''}
       </div>`;
     }).join('');
     return bar + groups;
@@ -2777,6 +2779,20 @@ const menuToggle = document.getElementById('menu-toggle');
           const items = (p.copro_factures || []).filter(f => (((f.echeance || f.date || '').slice(0,4)) || 'Sans date') === y);
           const openNow = (y in coproYearToggle) ? coproYearToggle[y] : false;
           coproYearToggle[y] = !openNow; render();
+        }));
+        const yearBtn = document.getElementById('copro-year-btn');
+        if (yearBtn) yearBtn.addEventListener('click', () => {
+          const y = window.prompt('Année à ajouter :', String(new Date().getFullYear() - 2));
+          if (!y || !/^\d{4}$/.test(y)) return;
+          if (!p.copro_annees) p.copro_annees = [];
+          if (!p.copro_annees.includes(y)) p.copro_annees.push(y);
+          coproYearToggle[y] = true; save(); render();
+        });
+        app.querySelectorAll('.cf-addyear-line').forEach(btn => btn.addEventListener('click', () => {
+          const y = btn.dataset.year;
+          if (!p.copro_factures) p.copro_factures = [];
+          const nl = { id: newId(), type: 'Appel de fonds trimestriel', date: '', echeance: y + '-01-01', montant: '', statut: 'a_payer', date_paiement: '', lien: '', note: '' };
+          p.copro_factures.push(nl); coproOpenRow = nl.id; coproYearToggle[y] = true; save(); render();
         }));
         const addBtn = document.getElementById('copro-add-btn');
         if (addBtn) addBtn.addEventListener('click', () => {
