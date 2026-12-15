@@ -1037,7 +1037,7 @@ html, body {
       const paye = items.filter(f => f.statut === 'paye').reduce((t,f) => t + (parseNum(f.montant) || 0), 0);
       const du = items.filter(f => f.statut !== 'paye').reduce((t,f) => t + (parseNum(f.montant) || 0), 0);
       const nbDu = items.filter(f => f.statut !== 'paye').length;
-      const open = (y in coproYearToggle) ? coproYearToggle[y] : (y === curYear || nbDu > 0);
+      const open = (y in coproYearToggle) ? coproYearToggle[y] : false;
       return `
       <div style="margin-bottom:14px;">
         <div class="cf-year" data-year="${esc(y)}" style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; cursor:pointer; padding:10px 12px; background:#F1EBDA; border-radius:8px; margin-bottom:8px;">
@@ -2775,7 +2775,7 @@ const menuToggle = document.getElementById('menu-toggle');
           const y = el.dataset.year;
           const cur = String(new Date().getFullYear());
           const items = (p.copro_factures || []).filter(f => (((f.echeance || f.date || '').slice(0,4)) || 'Sans date') === y);
-          const openNow = (y in coproYearToggle) ? coproYearToggle[y] : (y === cur || items.some(f => f.statut !== 'paye'));
+          const openNow = (y in coproYearToggle) ? coproYearToggle[y] : false;
           coproYearToggle[y] = !openNow; render();
         }));
         const addBtn = document.getElementById('copro-add-btn');
