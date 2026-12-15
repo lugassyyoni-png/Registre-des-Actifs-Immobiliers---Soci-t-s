@@ -974,6 +974,7 @@ html, body {
 
   const COPRO_TYPES = ['Appel de fonds trimestriel','Régularisation de charges','Travaux','Fonds travaux','Assurance immeuble','Autre'];
   let coproBusy = false, coproError = '';
+  const coproYearToggle = {};
 
   function coproFacturesHtml(p){
     const list = (p.copro_factures || []).slice().sort((a,b) => (b.echeance || b.date || '').localeCompare(a.echeance || a.date || ''));
@@ -993,7 +994,7 @@ html, body {
       ${aPayer.length ? `<div class="gen-note" style="margin-top:0; color:#C9711F; font-weight:600;">${aPayer.length} à payer · ${formatMoney(totalDu)}</div>` : ''}`;
     if (!list.length) return bar + `<div class="gen-note" style="margin-top:0;">Aucune facture enregistrée.</div>`;
     const inpStyle = 'border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 8px; border-radius:6px; font-size:13px; min-width:0;';
-    const rows = list.map(f => {
+    const rowHtml = f => {
       const paid = f.statut === 'paye';
       const late = !paid && f.echeance && daysUntil(f.echeance) !== null && daysUntil(f.echeance) < 0;
       const bg = paid ? '#E4F0E7' : (late ? '#F6DDD6' : '#FBEAD3');
@@ -1014,8 +1015,30 @@ html, body {
           <button class="cf-del" data-id="${esc(f.id)}" title="Supprimer" style="border:1px solid #DCD2B8; background:#FFFEFB; color:#B0452E; font-size:12px; padding:4px 8px; cursor:pointer; border-radius:6px;">✕</button>
         </div>
       </div>`;
+    };
+    const yearOf = f => ((f.echeance || f.date || '').slice(0,4)) || 'Sans date';
+    const years = [];
+    list.forEach(f => { const y = yearOf(f); if (!years.includes(y)) years.push(y); });
+    const curYear = String(new Date().getFullYear());
+    const groups = years.map(y => {
+      const items = list.filter(f => yearOf(f) === y);
+      const paye = items.filter(f => f.statut === 'paye').reduce((t,f) => t + (parseNum(f.montant) || 0), 0);
+      const du = items.filter(f => f.statut !== 'paye').reduce((t,f) => t + (parseNum(f.montant) || 0), 0);
+      const nbDu = items.filter(f => f.statut !== 'paye').length;
+      const open = (y in coproYearToggle) ? coproYearToggle[y] : (y === curYear || nbDu > 0);
+      return `
+      <div style="margin-bottom:14px;">
+        <div class="cf-year" data-year="${esc(y)}" style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; cursor:pointer; padding:10px 12px; background:#F1EBDA; border-radius:8px; margin-bottom:8px;">
+          <span style="font-size:11px;">${open ? '▾' : '▸'}</span>
+          <strong style="font-size:16px; min-width:56px;">${esc(y)}</strong>
+          <span class="sans" style="font-size:12px; color:#2E6B48;">Payé ${formatMoney(paye)}</span>
+          <span class="sans" style="font-size:12px; color:${nbDu ? '#C9711F' : '#8A8472'}; font-weight:${nbDu ? 600 : 400};">${nbDu ? 'À payer ' + formatMoney(du) + ' (' + nbDu + ')' : 'Tout payé'}</span>
+          <span class="sans" style="font-size:12px; color:#8A8472; margin-left:auto;">Total ${formatMoney(paye + du)}</span>
+        </div>
+        ${open ? items.map(rowHtml).join('') : ''}
+      </div>`;
     }).join('');
-    return bar + rows;
+    return bar + groups;
   }
 
   function tabHeader(){
@@ -2734,6 +2757,13 @@ const menuToggle = document.getElementById('menu-toggle');
         const newId = () => 'cf' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
         const fileToB64 = file => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = ko; r.readAsDataURL(file); });
         const call = body => fetch(BACKEND_URL, { method: 'POST', body: JSON.stringify(Object.assign({ key: API_KEY, id_token: (window.GOOGLE_ID_TOKEN || '') }, body)) }).then(r => r.json()).catch(e => ({ error: e.message }));
+        app.querySelectorAll('.cf-year').forEach(el => el.addEventListener('click', () => {
+          const y = el.dataset.year;
+          const cur = String(new Date().getFullYear());
+          const items = (p.copro_factures || []).filter(f => (((f.echeance || f.date || '').slice(0,4)) || 'Sans date') === y);
+          const openNow = (y in coproYearToggle) ? coproYearToggle[y] : (y === cur || items.some(f => f.statut !== 'paye'));
+          coproYearToggle[y] = !openNow; render();
+        }));
         const addBtn = document.getElementById('copro-add-btn');
         if (addBtn) addBtn.addEventListener('click', () => {
           if (!p.copro_factures) p.copro_factures = [];
