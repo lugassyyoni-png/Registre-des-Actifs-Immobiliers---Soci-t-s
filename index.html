@@ -975,6 +975,7 @@ html, body {
   const COPRO_TYPES = ['Appel de fonds trimestriel','Régularisation de charges','Travaux','Fonds travaux','Assurance immeuble','Autre'];
   let coproBusy = false, coproError = '';
   const coproYearToggle = {};
+  let coproOpenRow = null;
 
   function coproFacturesHtml(p){
     const list = (p.copro_factures || []).slice().sort((a,b) => (b.echeance || b.date || '').localeCompare(a.echeance || a.date || ''));
@@ -999,20 +1000,31 @@ html, body {
       const late = !paid && f.echeance && daysUntil(f.echeance) !== null && daysUntil(f.echeance) < 0;
       const bg = paid ? '#E4F0E7' : (late ? '#F6DDD6' : '#FBEAD3');
       const col = paid ? '#2E6B48' : (late ? '#B0452E' : '#C9711F');
-      const lbl = paid ? ('Payée' + (f.date_paiement ? ' le ' + new Date(f.date_paiement).toLocaleDateString('fr-FR') : '')) : (late ? 'En retard' : 'À payer');
-      return `
-      <div style="border:1px solid #DCD2B8; border-radius:10px; padding:12px; margin-bottom:10px; background:#FFFEFB;">
+      const lbl = paid ? ('Payée' + (f.date_paiement ? ' ' + new Date(f.date_paiement).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'}) : '')) : (late ? 'En retard' : 'À payer');
+      const dShort = (f.echeance || f.date) ? new Date(f.echeance || f.date).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'}) : '—';
+      const isOpen = coproOpenRow === f.id;
+      const inpStyle = 'border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 8px; border-radius:6px; font-size:13px; min-width:0;';
+      const line = `
+      <div class="cf-line" data-id="${esc(f.id)}" style="display:grid; grid-template-columns:44px 1fr auto 96px 24px; gap:8px; align-items:center; padding:9px 10px; border-bottom:1px solid #E6DDC6; cursor:pointer; font-size:13.5px; ${isOpen ? 'background:#F7F2E3;' : ''}">
+        <span class="sans" style="color:#8A8472; font-size:12px;" title="Échéance">${dShort}</span>
+        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(f.type || 'Autre')}${f.note ? ` <span class="sans" style="color:#8A8472; font-size:12px;">· ${esc(f.note)}</span>` : ''}</span>
+        <b style="text-align:right;">${f.montant ? formatMoney(f.montant) : '—'}</b>
+        <button class="cf-statut sans" data-id="${esc(f.id)}" title="Cliquer pour changer le statut" style="border:none; cursor:pointer; font-size:11px; font-weight:600; color:${col}; background:${bg}; padding:4px 8px; border-radius:20px;">${lbl}</button>
+        ${f.lien ? `<a class="cf-doc" href="${esc(f.lien)}" target="_blank" rel="noopener" title="Ouvrir le document" style="text-decoration:none;">📄</a>` : `<span style="color:#B9AE92;" title="Pas de document">＋</span>`}
+      </div>`;
+      if (!isOpen) return line;
+      return line + `
+      <div style="background:#F7F2E3; padding:12px; border-bottom:1px solid #E6DDC6;">
         <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
           <select class="cf-type" data-id="${esc(f.id)}" style="${inpStyle} flex:2; min-width:170px;">${COPRO_TYPES.map(t => `<option ${f.type===t?'selected':''}>${esc(t)}</option>`).join('')}${(COPRO_TYPES.includes(f.type) || !f.type) ? '' : `<option selected>${esc(f.type)}</option>`}</select>
-          <input class="cf-montant" data-id="${esc(f.id)}" value="${esc(f.montant||'')}" placeholder="Montant €" style="${inpStyle} flex:1; min-width:90px;">
-          <button class="cf-statut sans" data-id="${esc(f.id)}" title="Cliquer pour changer le statut" style="border:none; cursor:pointer; font-size:11.5px; font-weight:600; color:${col}; background:${bg}; padding:6px 12px; border-radius:20px;">${lbl}</button>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px;">
+          <input class="cf-montant" data-id="${esc(f.id)}" value="${esc(f.montant||'')}" placeholder="Montant €" style="${inpStyle} width:100px;">
           <label class="sans" style="font-size:11px; color:#8A8472;">Date <input class="cf-date" data-id="${esc(f.id)}" type="date" value="${esc(f.date||'')}" style="${inpStyle}"></label>
           <label class="sans" style="font-size:11px; color:#8A8472;">Échéance <input class="cf-echeance" data-id="${esc(f.id)}" type="date" value="${esc(f.echeance||'')}" style="${inpStyle}"></label>
-          <input class="cf-note" data-id="${esc(f.id)}" value="${esc(f.note||'')}" placeholder="Note (ex. période, objet)" style="${inpStyle} flex:1; min-width:140px;">
-          ${f.lien ? `<a href="${esc(f.lien)}" target="_blank" rel="noopener" class="sans" style="font-size:12px; color:#1C2333;">📄 Document</a>` : `<label class="sans" style="font-size:12px; color:#8A8472; cursor:pointer;">+ PDF<input type="file" class="cf-upload" data-id="${esc(f.id)}" accept="application/pdf,image/*" style="display:none;"></label>`}
-          <button class="cf-del" data-id="${esc(f.id)}" title="Supprimer" style="border:1px solid #DCD2B8; background:#FFFEFB; color:#B0452E; font-size:12px; padding:4px 8px; cursor:pointer; border-radius:6px;">✕</button>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px;">
+          <input class="cf-note" data-id="${esc(f.id)}" value="${esc(f.note||'')}" placeholder="Note (ex. période, objet)" style="${inpStyle} flex:1; min-width:160px;">
+          ${f.lien ? '' : `<label class="sans" style="font-size:12px; color:#1C2333; cursor:pointer; border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 10px; border-radius:6px;">+ Ajouter le PDF<input type="file" class="cf-upload" data-id="${esc(f.id)}" accept="application/pdf,image/*" style="display:none;"></label>`}
+          <button class="cf-del sans" data-id="${esc(f.id)}" style="border:1px solid #DCD2B8; background:#FFFEFB; color:#B0452E; font-size:12px; padding:6px 10px; cursor:pointer; border-radius:6px;">Supprimer</button>
         </div>
       </div>`;
     };
@@ -2757,6 +2769,8 @@ const menuToggle = document.getElementById('menu-toggle');
         const newId = () => 'cf' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
         const fileToB64 = file => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = ko; r.readAsDataURL(file); });
         const call = body => fetch(BACKEND_URL, { method: 'POST', body: JSON.stringify(Object.assign({ key: API_KEY, id_token: (window.GOOGLE_ID_TOKEN || '') }, body)) }).then(r => r.json()).catch(e => ({ error: e.message }));
+        app.querySelectorAll('.cf-line').forEach(el => el.addEventListener('click', () => { coproOpenRow = (coproOpenRow === el.dataset.id) ? null : el.dataset.id; render(); }));
+        app.querySelectorAll('.cf-doc').forEach(a => a.addEventListener('click', ev => ev.stopPropagation()));
         app.querySelectorAll('.cf-year').forEach(el => el.addEventListener('click', () => {
           const y = el.dataset.year;
           const cur = String(new Date().getFullYear());
@@ -2767,7 +2781,8 @@ const menuToggle = document.getElementById('menu-toggle');
         const addBtn = document.getElementById('copro-add-btn');
         if (addBtn) addBtn.addEventListener('click', () => {
           if (!p.copro_factures) p.copro_factures = [];
-          p.copro_factures.push({ id: newId(), type: 'Appel de fonds trimestriel', date: '', echeance: '', montant: '', statut: 'a_payer', date_paiement: '', lien: '', note: '' });
+          const nl = { id: newId(), type: 'Appel de fonds trimestriel', date: '', echeance: '', montant: '', statut: 'a_payer', date_paiement: '', lien: '', note: '' };
+          p.copro_factures.push(nl); coproOpenRow = nl.id; coproYearToggle['Sans date'] = true;
           save(); render();
         });
         const docInput = document.getElementById('copro-doc-input');
@@ -2795,7 +2810,7 @@ const menuToggle = document.getElementById('menu-toggle');
             }
           } catch(e) { coproError = 'Erreur : ' + e.message; }
           if (!p.copro_factures) p.copro_factures = [];
-          p.copro_factures.push(line);
+          p.copro_factures.push(line); coproOpenRow = line.id;
           coproBusy = false; save(); render();
         });
         const bind = (sel, key, evt) => app.querySelectorAll(sel).forEach(inp => {
@@ -2803,7 +2818,8 @@ const menuToggle = document.getElementById('menu-toggle');
           if (evt === 'input') inp.addEventListener('blur', () => save());
         });
         bind('.cf-type', 'type'); bind('.cf-montant', 'montant', 'input'); bind('.cf-date', 'date'); bind('.cf-echeance', 'echeance'); bind('.cf-note', 'note', 'input');
-        app.querySelectorAll('.cf-statut').forEach(btn => btn.addEventListener('click', () => {
+        app.querySelectorAll('.cf-statut').forEach(btn => btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
           const f = findF(btn.dataset.id); if (!f) return;
           if (f.statut === 'paye') { f.statut = 'a_payer'; f.date_paiement = ''; }
           else { f.statut = 'paye'; f.date_paiement = new Date().toISOString().slice(0,10); }
@@ -2812,7 +2828,7 @@ const menuToggle = document.getElementById('menu-toggle');
         app.querySelectorAll('.cf-del').forEach(btn => btn.addEventListener('click', () => {
           if (!window.confirm('Supprimer cette ligne ?')) return;
           p.copro_factures = (p.copro_factures || []).filter(f => f.id !== btn.dataset.id);
-          save(); render();
+          coproOpenRow = null; save(); render();
         }));
         app.querySelectorAll('.cf-upload').forEach(inp => inp.addEventListener('change', async () => {
           const f = findF(inp.dataset.id); const file = inp.files[0]; if (!f || !file) return;
