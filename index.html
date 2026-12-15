@@ -1197,7 +1197,7 @@ html, body {
     // Valeur utilisée à la fois pour l'affichage mensuel et pour les documents
     // générés (avis, quittances) — une seule fonction pour éviter tout écart
     // d'arrondi entre les deux.
-    return p.loyer ? Math.round((parseNum(p.loyer)||0)/12) : 0;
+    return p.loyer ? Math.round(((parseNum(p.loyer)||0)/12) * 100) / 100 : 0;
   }
 
   function loyerMonthAmounts(p, entry, defaultMontant, defaultCharges){
@@ -2278,7 +2278,7 @@ html, body {
           })()}</div></div>
           <div class="ov-item"><div class="ov-label">Statut de paiement</div><div class="ov-value badge"><span class="dot ${statusDot(computePaymentStatus(p).key)}"></span>${computePaymentStatus(p).label}</div></div>
           <div class="ov-item"><div class="ov-label">Cash-flow mensuel</div><div class="ov-value">${(() => {
-            const loyerMensuel = parseNum(p.bail_loyer_mensuel) || (parseNum(p.loyer) ? parseNum(p.loyer)/12 : null);
+            const loyerMensuel = parseNum(p.loyer) ? parseNum(p.loyer)/12 : parseNum(p.bail_loyer_mensuel);
             const mensualite = parseNum(p.credit_mensualite);
             if (loyerMensuel === null || mensualite === null) return '—';
             const cf = loyerMensuel - mensualite;
