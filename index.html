@@ -830,7 +830,7 @@ html, body {
     const reelles = coproAn(p);
     if (!appelees || !reelles) return '';
     const appeleesAn = appelees * 12;
-    if (appeleesAn >= reelles) return '';
+    if (appeleesAn >= reelles - 1) return ''; // tolérance 1 €/an (arrondi du mensuel)
     return `
       <div class="gen-note sans" style="margin-top:10px; padding:10px 12px; border:1px solid #E7B0A0; background:#FBDFDA; border-radius:8px; color:#8C3323; display:flex; gap:8px; align-items:flex-start;">
         <span>⚠</span>
