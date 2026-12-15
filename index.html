@@ -1062,7 +1062,10 @@ html, body {
     const yearOf = f => ((f.echeance || f.date || '').slice(0,4)) || 'Sans date';
     const years = [];
     const curYear = String(new Date().getFullYear());
-    [curYear, String(Number(curYear) - 1)].concat(p.copro_annees || []).forEach(y => { if (!years.includes(String(y))) years.push(String(y)); });
+    // Pas d'année antérieure à l'acquisition du bien (sauf si l'utilisateur l'ajoute ou y a saisi une ligne)
+    const acqY = p.date_acquisition ? new Date(p.date_acquisition).getFullYear() : null;
+    const defYears = [curYear, String(Number(curYear) - 1)].filter(y => !acqY || isNaN(acqY) || Number(y) >= acqY);
+    defYears.concat(p.copro_annees || []).forEach(y => { if (!years.includes(String(y))) years.push(String(y)); });
     list.forEach(f => { const y = yearOf(f); if (!years.includes(y)) years.push(y); });
     years.sort((a,b) => (b === 'Sans date' ? -1 : a === 'Sans date' ? 1 : b.localeCompare(a)));
     const groups = years.map(y => {
