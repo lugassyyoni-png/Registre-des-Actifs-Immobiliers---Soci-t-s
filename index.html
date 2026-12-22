@@ -429,7 +429,7 @@ html, body {
 
   function scheduleSave(){
     if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { save(); }, 400);
+    saveTimer = setTimeout(() => { save({ auto: true }); }, 400);
   }
 
   function addInterval(dateStr, recurrence){
@@ -502,6 +502,8 @@ html, body {
       if (json.error) throw new Error(json.error);
       scis = (json.scis && json.scis.length) ? json.scis : defaultScis;
       properties = (json.properties && json.properties.length) ? json.properties : defaultProperties;
+      baseScis = snapshotNorm(scis);
+      baseProps = snapshotNorm(properties);
       dataLoaded = true;
       loadError = false;
     } catch(e) {
@@ -542,6 +544,10 @@ html, body {
       try {
         window.google.accounts.id.renderButton(document.getElementById('auth-banner-btn'), { theme: 'outline', size: 'medium', shape: 'pill', text: 'signin_with' });
       } catch(err) { console.error('Bouton de reconnexion indisponible', err); }
+    } else if (kind === 'conflict') {
+      el.innerHTML = '<div class="ab ab-w" role="alert"><div><strong>Enregistrement en attente.</strong> Un bien ou une SCI a été modifié par quelqu\'un d\'autre. Vos modifications restent à l\'écran, rien n\'a été écrasé.</div><button type="button" id="conflict-resolve-btn" style="padding:6px 12px; border-radius:8px; border:1px solid #B08D57; background:#FFFEFB; cursor:pointer; font-family:inherit;">Résoudre</button></div>';
+      el.style.display = 'block';
+      document.getElementById('conflict-resolve-btn').addEventListener('click', () => save());
     } else if (kind === 'saved') {
       el.innerHTML = '<div class="ab ab-s" role="status"><strong>Modifications enregistrées.</strong></div>';
       el.style.display = 'block';
@@ -550,7 +556,115 @@ html, body {
   }
   window.onReauthDone = function(){ hideAuthBanner(); save(); };
 
-  async function save(){
+  // ---------- Protection contre l'écrasement des modifications d'un autre utilisateur ----------
+  // On mémorise ce que le serveur contenait quand la page l'a lu (baseScis / baseProps).
+  // Au moment d'enregistrer, un élément que VOUS avez modifié n'écrase la version du serveur
+  // que si le serveur n'a pas changé entre-temps. Sinon, on demande quoi faire et rien n'est écrasé.
+  let baseScis = {};
+  let baseProps = {};
+  let conflictModalOpen = false;
+  let conflictPending = false;
+  let lastSaveConflict = false;
+
+  // Version "comparable" d'un élément : sans les documents générés automatiquement par le
+  // serveur ni l'historique des générations (le backend les écrit lui-même et les remet si besoin).
+  function normItem(x){
+    if (!x) return null;
+    const c = JSON.parse(JSON.stringify(x));
+    delete c.documents_generes;
+    if (Array.isArray(c.documents)) c.documents = c.documents.filter(d => !(d && d.auto));
+    return JSON.stringify(c);
+  }
+  function snapshotNorm(list){
+    const m = {};
+    (list || []).forEach(x => { if (x && x.id !== undefined) m[x.id] = normItem(x); });
+    return m;
+  }
+
+  function mergeList(kind, local, remote, base, deletedIds, touched, labelOf, resolution, conflicts, restored){
+    const rmap = {}, lmap = {}, order = [];
+    remote.forEach(r => { rmap[r.id] = r; order.push(r.id); });
+    local.forEach(l => { lmap[l.id] = l; if (!(l.id in rmap)) order.push(l.id); });
+    const out = [];
+    order.forEach(id => {
+      const r = rmap[id], l = lmap[id], b = base[id];
+      const rn = r ? normItem(r) : null;
+      if (deletedIds.includes(id)) {
+        if (!r) return;
+        if (b !== undefined && rn !== b) {
+          conflicts.push({ kind, id, label: labelOf(r), type: 'suppression' });
+          if (resolution === 'theirs') { out.push(r); restored.push(id); }
+        }
+        return;
+      }
+      if (l && r) {
+        const edited = touched.has(id) && normItem(l) !== b;
+        if (!edited) { out.push(r); return; }
+        if (b !== undefined && rn !== b) {
+          conflicts.push({ kind, id, label: labelOf(l), type: 'modifie' });
+          out.push(resolution === 'theirs' ? r : l);
+          return;
+        }
+        out.push(l);
+        return;
+      }
+      if (l && !r) {
+        if (b === undefined) { out.push(l); return; }
+        const edited = touched.has(id) && normItem(l) !== b;
+        if (edited) {
+          conflicts.push({ kind, id, label: labelOf(l), type: 'supprime_par_autre' });
+          if (resolution !== 'theirs') out.push(l);
+        }
+        return;
+      }
+      if (!l && r) out.push(r);
+    });
+    return out;
+  }
+
+  function conflictText(c){
+    const nom = '<b>' + esc(c.label) + '</b>';
+    const quoi = c.kind === 'sci' ? 'La SCI ' : 'Le bien ';
+    if (c.type === 'modifie') return quoi + nom + " a été modifié par quelqu'un d'autre pendant que votre page était ouverte.";
+    if (c.type === 'suppression') return 'Vous supprimez ' + (c.kind === 'sci' ? 'la SCI ' : 'le bien ') + nom + ", mais quelqu'un d'autre l'a modifié depuis.";
+    return quoi + nom + " a été supprimé par quelqu'un d'autre, mais vous l'avez modifié.";
+  }
+
+  function askConflictChoice(conflicts){
+    return new Promise(resolve => {
+      const old = document.getElementById('conflict-modal');
+      if (old) old.remove();
+      const wrap = document.createElement('div');
+      wrap.id = 'conflict-modal';
+      wrap.setAttribute('role', 'dialog');
+      wrap.setAttribute('aria-modal', 'true');
+      wrap.setAttribute('aria-labelledby', 'cm-title');
+      wrap.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:10000; display:flex; align-items:center; justify-content:center; padding:16px;';
+      const bs = 'display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; font-size:14px; font-weight:600; cursor:pointer; margin-top:10px; font-family:inherit;';
+      const sm = 'display:block; font-size:12px; font-weight:400; color:#6B6450; margin-top:2px;';
+      wrap.innerHTML = '<div style="background:#FBF7EE; border-radius:12px; max-width:460px; width:100%; max-height:90vh; overflow:auto; padding:18px 20px; font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:14px; color:#1C2333; line-height:1.5;">'
+        + '<h3 id="cm-title" style="margin:0 0 8px; font-size:16px;">Modifié par quelqu\'un d\'autre</h3>'
+        + '<p style="margin:0 0 8px;">Rien n\'est enregistré tant que vous n\'avez pas choisi.</p>'
+        + '<ul style="margin:0 0 4px; padding-left:18px;">' + conflicts.map(c => '<li>' + conflictText(c) + '</li>').join('') + '</ul>'
+        + '<button type="button" id="cm-cancel" style="' + bs + ' border-color:#B08D57;">Annuler<span style="' + sm + '">Rien n\'est enregistré. Votre saisie reste à l\'écran.</span></button>'
+        + '<button type="button" id="cm-mine" style="' + bs + '">Garder ma version<span style="' + sm + '">Écrase leurs modifications sur ces éléments.</span></button>'
+        + '<button type="button" id="cm-theirs" style="' + bs + '">Prendre la leur<span style="' + sm + '">Vos modifications sur ces éléments sont perdues.</span></button>'
+        + '</div>';
+      document.body.appendChild(wrap);
+      const done = v => { document.removeEventListener('keydown', onKey); wrap.remove(); resolve(v); };
+      const onKey = e => { if (e.key === 'Escape') done(null); };
+      document.addEventListener('keydown', onKey);
+      wrap.querySelector('#cm-cancel').addEventListener('click', () => done(null));
+      wrap.querySelector('#cm-mine').addEventListener('click', () => done('mine'));
+      wrap.querySelector('#cm-theirs').addEventListener('click', () => done('theirs'));
+      wrap.addEventListener('click', e => { if (e.target === wrap) done(null); });
+      wrap.querySelector('#cm-cancel').focus();
+    });
+  }
+
+  async function save(opts){
+    const o = (opts && typeof opts === 'object' && !(typeof Event !== 'undefined' && opts instanceof Event)) ? opts : {};
+    lastSaveConflict = false;
     if (!dataLoaded) {
       console.error('Sauvegarde bloquée : le chargement initial des données n\'a pas réussi.');
       const flag = document.getElementById('save-flag');
@@ -564,20 +678,45 @@ html, body {
       const remoteScis = remote.scis || [];
       const remoteProps = remote.properties || [];
 
-      const sciMap = {};
-      remoteScis.forEach(s => { if (!deletedSciIds.includes(s.id)) sciMap[s.id] = s; });
-      scis.forEach(s => { if (touchedSciIds.has(s.id) || !sciMap[s.id]) sciMap[s.id] = s; });
-      deletedSciIds.forEach(id => { delete sciMap[id]; });
-      const mergedScis = Object.values(sciMap);
+      const conflicts = [];
+      const restoredSci = [], restoredProp = [];
+      const mergedScis = mergeList('sci', scis, remoteScis, baseScis, deletedSciIds, touchedSciIds, s => s.nom || 'SCI sans nom', o.resolution, conflicts, restoredSci);
+      const mergedProps = mergeList('bien', properties, remoteProps, baseProps, deletedPropertyIds, touchedPropertyIds, x => propLabel(x), o.resolution, conflicts, restoredProp);
 
-      const propMap = {};
-      remoteProps.forEach(p => { if (!deletedPropertyIds.includes(p.id)) propMap[p.id] = p; });
-      properties.forEach(p => { if (touchedPropertyIds.has(p.id) || !propMap[p.id]) propMap[p.id] = p; });
-      deletedPropertyIds.forEach(id => { delete propMap[id]; });
-      const mergedProps = Object.values(propMap);
+      if (conflicts.length && !o.resolution) {
+        lastSaveConflict = true;
+        if (conflictModalOpen) return false;
+        if (o.auto && conflictPending) {
+          showAuthBanner('conflict');
+          return false;
+        }
+        conflictModalOpen = true;
+        const choice = await askConflictChoice(conflicts);
+        conflictModalOpen = false;
+        if (!choice) {
+          conflictPending = true;
+          lastSaveConflict = true;
+          showAuthBanner('conflict');
+          const flag = document.getElementById('save-flag');
+          if (flag) { flag.textContent = 'Non enregistré — conflit à résoudre'; flag.style.color = '#D2543B'; flag.style.fontWeight = '700'; }
+          return false;
+        }
+        return save({ resolution: choice });
+      }
 
+      if (o.resolution === 'theirs') {
+        deletedSciIds = deletedSciIds.filter(id => !restoredSci.includes(id));
+        deletedPropertyIds = deletedPropertyIds.filter(id => !restoredProp.includes(id));
+      }
+      // Si la fiche affichée n'a pas été modifiée par vous mais l'a été par quelqu'un d'autre,
+      // on l'adopte ET on réaffiche : ainsi ce que vous voyez est à jour avant que vous tapiez.
+      const viewedBefore = (viewMode === 'detail' && selectedId) ? normItem(properties.find(x => x.id === selectedId)) : (viewMode === 'sci' && selectedSciId) ? normItem(scis.find(x => x.id === selectedSciId)) : null;
       scis = mergedScis;
       properties = mergedProps;
+      const viewedAfter = (viewMode === 'detail' && selectedId) ? normItem(properties.find(x => x.id === selectedId)) : (viewMode === 'sci' && selectedSciId) ? normItem(scis.find(x => x.id === selectedSciId)) : null;
+      const viewedChanged = viewedBefore !== null && viewedBefore !== viewedAfter;
+      if (selectedId && !properties.some(x => x.id === selectedId)) { selectedId = null; if (viewMode === 'detail') viewMode = 'overview'; }
+      if (selectedSciId && !scis.some(x => x.id === selectedSciId) && viewMode === 'sci') { selectedSciId = null; viewMode = 'overview'; }
 
       const postRes = await fetch(BACKEND_URL, {
         method: 'POST',
@@ -585,8 +724,11 @@ html, body {
       });
       const json = await postRes.json();
       if (json.error) throw new Error(json.error);
+      baseScis = snapshotNorm(mergedScis);
+      baseProps = snapshotNorm(mergedProps);
       flashSaved();
-      if (authExpired) { authExpired = false; showAuthBanner('saved'); }
+      if (authExpired || conflictPending) { authExpired = false; conflictPending = false; showAuthBanner('saved'); }
+      if (o.resolution || viewedChanged) render();
       return true;
     } catch(e) {
       console.error('Erreur de sauvegarde', e);
@@ -757,6 +899,7 @@ html, body {
     const el = document.getElementById('save-flag');
     if (!el) return;
     el.textContent = 'Enregistré';
+    el.style.color = ''; el.style.fontWeight = '';
     setTimeout(()=>{ if(el) el.textContent = ''; }, 1500);
   }
 
@@ -2530,7 +2673,7 @@ const menuToggle = document.getElementById('menu-toggle');
         } else {
           deletedSciIds = deletedSciIds.filter(id => id !== sci.id);
           scis = savedScis;
-          window.alert(`Échec de la suppression de la SCI "${sci.nom}" (problème réseau ou serveur). Réessayez.`);
+          window.alert(lastSaveConflict ? `Suppression non effectuée : la SCI "${sci.nom}" a été modifiée par quelqu'un d'autre. Rien n'a été supprimé.` : `Échec de la suppression de la SCI "${sci.nom}" (problème réseau ou serveur). Réessayez.`);
         }
         render();
       });
@@ -3211,7 +3354,7 @@ const menuToggle = document.getElementById('menu-toggle');
           // pas afficher un bien "supprimé" qui existe encore sur le serveur.
           deletedPropertyIds = deletedPropertyIds.filter(id => id !== p.id);
           properties = savedProperties;
-          window.alert(`Échec de la suppression de "${propLabel(p)}" (problème réseau ou serveur). Le bien n'a pas été supprimé. Réessayez.`);
+          window.alert(lastSaveConflict ? `Suppression non effectuée : "${propLabel(p)}" a été modifié par quelqu'un d'autre. Rien n'a été supprimé.` : `Échec de la suppression de "${propLabel(p)}" (problème réseau ou serveur). Le bien n'a pas été supprimé. Réessayez.`);
         }
         render();
       });
