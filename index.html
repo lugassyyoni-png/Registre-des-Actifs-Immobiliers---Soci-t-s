@@ -33,7 +33,9 @@
 #auth-banner .ab-w { background:#FBF0D9; color:#6B4A0F; border-bottom:1px solid #E3C98F; }
 #auth-banner .ab-i { background:#E8EEF7; color:#27446B; border-bottom:1px solid #B5C7E0; }
 #auth-banner .ab-s { background:#E4F1E6; color:#245B34; border-bottom:1px solid #A9D1B2; }
-.manque-note { font-family:-apple-system,Helvetica,Arial,sans-serif; margin-top:6px; font-size:12.5px; color:#8a3324; line-height:1.5; }
+.empty-add-btn { display:inline-block; margin:8px 0 4px; font-size:12.5px; border:1px dashed #C9BFA8; background:#FFFEFB; color:#1C2333; cursor:pointer; padding:8px 14px; border-radius:8px; }
+  .empty-add-btn:hover { border-style:solid; background:#F6EFDD; }
+  .manque-note { font-family:-apple-system,Helvetica,Arial,sans-serif; margin-top:6px; font-size:12.5px; color:#8a3324; line-height:1.5; }
   .manque-note a { color:#8a3324; font-weight:600; text-decoration:underline; }
   .goto-flash { outline:2px solid #C9711F !important; outline-offset:2px; border-radius:6px; background:#FBEAD3 !important; transition:background .3s; }
 </style>
@@ -1184,6 +1186,20 @@ html, body {
       p.charges_copro_trim = String(Math.round(parseNum(p.charges_copro) / 4 * 100) / 100).replace('.', ',');
     }
   }
+  // ---- Page vide : texte + bouton « Ajouter … » juste dessous ----
+  function emptyAddHtml(text, label, targetId, extraStyle){
+    return `<div class="gen-note" style="margin-top:0;${extraStyle || ''}">${text}</div>
+      <button type="button" class="empty-add-btn sans" data-empty-add="${targetId}">+ ${label}</button>`;
+  }
+  function runEmptyAdd(targetId){
+    if (targetId !== 'add-prop') { tabEditMode = true; render(); }
+    const go = document.getElementById(targetId);
+    if (go) go.click();
+    setTimeout(() => {
+      const row = document.querySelector('#docs-list .doc-row:last-child .doc-label, #surf-rows > *:last-child input, .tf-hist-montant');
+      if (row && targetId !== 'add-prop') { try { row.focus({ preventScroll: false }); } catch (e) {} }
+    }, 80);
+  }
   // ---- « Il manque : … » sous un bouton grisé, avec lien vers le champ à remplir ----
   function manqueHtml(items){
     if (!items || !items.length) return '';
@@ -2167,7 +2183,7 @@ html, body {
         `;
       }
       if (!hasSurfaces) {
-        return tabHeader() + `<div class="gen-note">Aucune surface renseignée.</div>${legacyBlock}`;
+        return tabHeader() + emptyAddHtml('Aucune surface renseignée.', 'Ajouter une surface', 'add-surf') + legacyBlock;
       }
       const rows = (p.surfaces || []).map(r => {
         const coefVal = parseNum(r.coef);
@@ -2199,11 +2215,12 @@ html, body {
           </div></div>
         `;}).join('') : `<div class="gen-note" style="margin-top:0;">Aucune année renseignée.</div>`;
         return tabHeader() +
-          `<button id="tf-add-year-btn" class="sans" style="margin-bottom:12px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; font-size:12.5px; padding:8px 14px; cursor:pointer; border-radius:8px;">+ Ajouter une année</button>` +
-          rows;
+          (((p.taxe_fonciere_historique || []).length)
+            ? `<button id="tf-add-year-btn" class="sans" style="margin-bottom:12px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; font-size:12.5px; padding:8px 14px; cursor:pointer; border-radius:8px;">+ Ajouter une année</button>` + rows
+            : `<div class="gen-note" style="margin-top:0;">Aucune année renseignée.</div><button id="tf-add-year-btn" class="sans" style="margin-bottom:12px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; font-size:12.5px; padding:8px 14px; cursor:pointer; border-radius:8px;">+ Ajouter une année</button>`);
       }
       if (!historique.length) {
-        return tabHeader() + `<div class="gen-note" style="margin-top:0;">Aucune année renseignée.</div>`;
+        return tabHeader() + emptyAddHtml('Aucune année renseignée.', 'Ajouter une année', 'tf-add-year-btn');
       }
       const cards = historique.map(h => {
         const paid = !!h.date;
@@ -2294,7 +2311,7 @@ html, body {
         }
         return `<div class="id-field"><div class="id-label">${esc(d.label)||'Document'}</div><div class="id-value">${linkHtml}</div></div>`;
       }).join('');
-      return lireDocBlock + tabHeader() + (p.documents.length ? `<div class="id-card">${cards}</div>` : `<div class="gen-note">Aucun document.</div>`);
+      return lireDocBlock + tabHeader() + (p.documents.length ? `<div class="id-card">${cards}</div>` : emptyAddHtml('Aucun document.', 'Ajouter un document', 'add-doc'));
     }
     if (tab === 'generation') {
       const sci = scis.find(s => s.id === p.sci_id) || {};
@@ -2326,6 +2343,7 @@ html, body {
           return `
             <div class="gen-row">${typeSelectHtml}</div>
             <div class="gen-note" style="color:#B0452E;">Aucune révision enregistrée pour ce bien. Faites d'abord "Faire la révision du loyer" dans l'onglet Loyer.</div>
+            <button type="button" class="empty-add-btn sans goto-link" data-goto-tab="loyer" data-goto-sel="#revision-start-btn" data-goto-fallback="">Aller faire la révision du loyer</button>
             ${historyHtml}
           `;
         }
@@ -2553,7 +2571,7 @@ html, body {
             <span class="index-status ${statusDot(computePaymentStatus(p).key)}"></span>
             <span class="pl-name">${esc(propLabel(p))}</span>
           </div>
-        `).join('') || '<div class="gen-note">Aucun bien rattaché.</div>'}
+        `).join('') || emptyAddHtml('Aucun bien rattaché.', 'Ajouter un bien', 'add-prop')}
       </div>
 
       ${sciEditMode ? `
@@ -2933,12 +2951,18 @@ const menuToggle = document.getElementById('menu-toggle');
     const goOverview = document.getElementById('go-overview');
         if (goOverview) goOverview.addEventListener('click', () => { viewMode = 'overview'; mobileSidebarOpen = false; render(); });
 
+    app.querySelectorAll('.empty-add-btn[data-empty-add]').forEach(b => b.addEventListener('click', () => runEmptyAdd(b.dataset.emptyAdd)));
+
     app.querySelectorAll('.copy-field-btn').forEach(el => {
       el.addEventListener('click', () => {
         const val = el.dataset.copyValue;
         const flash = () => {
-          const flag = document.getElementById('save-flag');
-          if (flag) { flag.textContent = 'Copié'; setTimeout(()=>{ if(flag) flag.textContent=''; }, 1500); }
+          if (el._copyTimer) clearTimeout(el._copyTimer);
+          el.textContent = 'Copié ✓';
+          el.style.color = '#2E6B48'; el.style.fontWeight = '600'; el.style.fontSize = '12px';
+          el._copyTimer = setTimeout(() => {
+            el.textContent = '⧉'; el.style.color = '#948B72'; el.style.fontWeight = ''; el.style.fontSize = '13px';
+          }, 1500);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(val).then(flash).catch(()=>{ window.prompt('Copiez :', val); });
