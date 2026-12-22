@@ -467,6 +467,18 @@ html, body {
     #sci-app .gen-row { flex-wrap: wrap; }
     #sci-app .month-row, #sci-app .loyer-month-row, #sci-app .credit-month-row { flex-wrap: wrap; }
     #sci-app .col-head { display: none; }
+    /* Barre « Enregistrer » + statut : toujours visible en bas de l'écran, au même endroit */
+    #sci-app .detail { display: flex; flex-direction: column; }
+    #sci-app .detail > * { flex: 0 0 auto; }
+    #sci-app .detail > #danger-zone { order: 99; }
+    #sci-app .detail > .toolbar {
+      order: 100; position: sticky; bottom: 0; z-index: 50; flex-wrap: wrap;
+      margin: 18px -16px -20px; padding: 10px 16px; background: #FBF7EE;
+      border-top: 1px solid #DCD2B8; box-shadow: 0 -4px 10px rgba(28,35,51,.08);
+    }
+    #sci-app .detail > .toolbar .save-flag { flex: 1 1 140px; min-width: 0; }
+    #sci-app .detail > .toolbar .gen-note { display: none; }
+    html { scroll-padding-bottom: 84px; }
     #sci-app .lf-statut, #sci-app .lf-date, #sci-app .lf-montant, #sci-app .lf-charges, #sci-app .credit-month-row .lf-statut, #sci-app .credit-month-row .lf-date { flex: 1 1 42%; }
     #sci-app .lf::before, #sci-app .lm-total::before { content: attr(data-l); display: block; font-size: 9.5px; color: #948B72; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
     #sci-app .lf:has(input[style*="visibility: hidden"])::before { visibility: hidden; }
@@ -502,6 +514,8 @@ html, body {
   let inseeLookupError = '';
   let sidebarSearch = '';
   let mobileSidebarOpen = false;
+  let renderedViewKey = null;
+  const scrollMemory = {};
   let docAnalysisBusy = false;
   let docUploadBusyIndex = null;
   let docUploadError = '';
@@ -2834,6 +2848,15 @@ html, body {
       `;
     }
 
+    // Position à l'écran : on la garde quand l'écran est redessiné (modification) et on la retrouve
+    // au retour sur la vue d'ensemble ou sur une SCI. Une fiche ouverte depuis le menu démarre en haut.
+    const viewKey = viewMode === 'detail' ? 'b:' + selectedId : viewMode === 'sci' ? 's:' + selectedSciId : 'o';
+    const prevY = window.scrollY;
+    const prevIdx = (app.querySelector('.index') || {}).scrollTop || 0;
+    const keyChanged = renderedViewKey !== null && renderedViewKey !== viewKey;
+    if (renderedViewKey !== null) scrollMemory[renderedViewKey] = prevY;
+    renderedViewKey = viewKey;
+
     app.innerHTML = `
       <div class="frame">
         <div class="masthead">
@@ -2861,6 +2884,20 @@ html, body {
       </div>
     `;
 
+{
+      const idx = app.querySelector('.index');
+      if (idx && !keyChanged) idx.scrollTop = prevIdx;
+      if (!keyChanged) {
+        window.scrollTo(0, prevY);
+      } else if (viewKey[0] !== 'b' && scrollMemory[viewKey] !== undefined) {
+        window.scrollTo(0, scrollMemory[viewKey]);
+      } else if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) {
+        const dt = app.querySelector('.detail');
+        window.scrollTo(0, dt ? Math.max(0, dt.getBoundingClientRect().top + window.scrollY - 8) : 0);
+      } else {
+        window.scrollTo(0, 0);
+      }
+    }
 const menuToggle = document.getElementById('menu-toggle');
     if (menuToggle) menuToggle.addEventListener('click', () => { mobileSidebarOpen = !mobileSidebarOpen; render(); });
     
@@ -4072,6 +4109,23 @@ const menuToggle = document.getElementById('menu-toggle');
       if (ctx) ctx.textContent = (viewMode === 'detail' && selectedId) ? ('Bien ouvert : ' + aiPropLabel(selectedId)) : 'Tous les biens';
     }
   };
+
+  // Sur mobile : si un champ qu'on vient de toucher est caché par la barre « Enregistrer », on le remonte.
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (!t || !/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
+    if (!(window.matchMedia && window.matchMedia('(max-width: 760px)').matches)) return;
+    setTimeout(() => {
+      const bar = document.querySelector('#sci-app .detail > .toolbar');
+      if (!bar || !document.body.contains(t)) return;
+      const bt = bar.getBoundingClientRect().top;
+      const r = t.getBoundingClientRect();
+      const vv = window.visualViewport;
+      const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      if (bt >= visibleBottom) return;                    // barre derrière le clavier : rien à faire
+      if (r.bottom > bt - 8) window.scrollBy(0, r.bottom - bt + 16);
+    }, 350);
+  });
 
   window.startApp = function(){ window.__appStarted = true; if (!window.__assistantInit) { window.__assistantInit = true; initAssistant(); } return load(); };
   if (window.__pendingAppStart) { window.startApp(); }
