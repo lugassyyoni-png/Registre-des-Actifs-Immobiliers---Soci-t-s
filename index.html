@@ -54,6 +54,8 @@
 #auth-banner { display:none; position:sticky; top:0; z-index:9999; font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:13px; }
 #auth-banner .ab { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:10px 16px; line-height:1.5; }
 #auth-banner .ab-w { background:#FBF0D9; color:#6B4A0F; border-bottom:1px solid #E3C98F; }
+#auth-banner .ab-btn { border:1px solid #B08D57; background:#FFFDF7; color:#6B4A0F; border-radius:8px; padding:6px 14px; font:600 13px -apple-system,Helvetica,Arial,sans-serif; cursor:pointer; }
+#auth-banner .ab-btn:disabled { opacity:.6; cursor:default; }
 #auth-banner .ab-i { background:#E8EEF7; color:#27446B; border-bottom:1px solid #B5C7E0; }
 #auth-banner .ab-s { background:#E4F1E6; color:#245B34; border-bottom:1px solid #A9D1B2; }
 .rest-box { border:1px solid #DCD2B8; background:#FFFEFB; border-radius:12px; padding:16px 18px; margin-bottom:16px; font-family:-apple-system,Helvetica,Arial,sans-serif; }
@@ -426,6 +428,12 @@ html, body {
 #sci-app .ov2-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; padding: 3px 10px; border-radius: 10px; background: #F1E8D6; color: #1C2333; }
 #sci-app .ov2-chip .index-status { margin: 0; }
 #sci-app .ov2-cards { display: none; }
+/* Effet « enfoncé » : visible au toucher (iPhone) comme à la souris */
+#sci-app button, #sci-app .tab-btn, #sci-app .overview-btn, #sci-app .sci-group-head, #sci-app .index-item, #sci-app .add-item, #sci-app .add-sci, #sci-app .empty-add-btn, #sci-app .alert-row[data-alert-prop], #sci-app .ov2-c, #sci-app .menu-toggle { transition: transform .08s ease, filter .08s ease, background .12s ease; }
+#sci-app button:active:not(:disabled), #sci-app .tab-btn:active, #sci-app .overview-btn:active, #sci-app .sci-group-head:active, #sci-app .index-item:active, #sci-app .add-item:active, #sci-app .add-sci:active, #sci-app .empty-add-btn:active, #sci-app .alert-row[data-alert-prop]:active, #sci-app .ov2-c:active, #sci-app .menu-toggle:active { transform: scale(.96); filter: brightness(.9); }
+#sci-app .ov2-tab tr.ov2-go:active { background: #F3E9CF; }
+.ui-btn:active { transform: scale(.96); filter: brightness(.92); }
+#auth-banner .ab-btn:active:not(:disabled) { transform: scale(.96); filter: brightness(.92); }
 #sci-app .incomplete-banner { margin-bottom: 16px; border: 1px solid #E7C88A; background: #FDF3E1; border-radius: 12px; padding: 12px 16px; font-family: -apple-system, sans-serif; font-size: 13px; color: #6B4A10; }
 @media (max-width: 760px) {
   #sci-app .ov2-top, #sci-app .ov2-al { grid-template-columns: minmax(0,1fr); }
@@ -914,8 +922,19 @@ html, body {
   let dataLoaded = false;
   let loadError = false;
 
-  let authExpired = false;
+  let authExpired = false, saveFailPending = false;
   let authHideTimer = null;
+  // Dit ce qui s'est passé et quoi faire ; la session expirée a son propre bandeau et n'arrive pas ici.
+  function saveFailInfo(e){
+    const m = String((e && e.message) || '');
+    const garde = 'Vos modifications restent à l\'écran.';
+    if (m === 'version_perimee') return { text: 'Quelqu\'un a enregistré en même temps. ' + garde + ' Réessayez dans quelques secondes.', retry: true };
+    if (m === 'serveur_occupe_reessayez') return { text: 'Le serveur est occupé. ' + garde + ' Réessayez dans quelques secondes.', retry: true };
+    if (m === 'save_refused_too_small') return { text: 'Enregistrement refusé par sécurité : les données envoyées sont bien plus petites que celles du serveur. Rien n\'a été écrasé. Notez votre saisie, puis rechargez la page.', retry: false };
+    if (/ancienne version/i.test(m)) return { text: 'Cette page est une ancienne version du site. Notez votre saisie, puis rechargez la page (Ctrl+F5, ou Cmd+Maj+R sur Mac).', retry: false };
+    if ((e && e.name === 'TypeError') || /failed to fetch|network/i.test(m)) return { text: 'Connexion perdue. ' + garde + ' Vérifiez internet, puis réessayez.', retry: true };
+    return { text: 'L\'enregistrement a échoué. ' + garde + ' Réessayez ; si cela se répète, notez votre saisie et rechargez la page.', retry: true };
+  }
   function hideAuthBanner(){
     const el = document.getElementById('auth-banner');
     if (el) { el.style.display = 'none'; el.innerHTML = ''; }
@@ -935,6 +954,12 @@ html, body {
       el.innerHTML = '<div class="ab ab-w" role="alert"><div><strong>Enregistrement en attente.</strong> Modifié par quelqu\'un d\'autre : ' + esc(pendingConflictLabels.join(', ')) + '. Vos modifications restent à l\'écran, rien n\'a été écrasé.</div><button type="button" id="conflict-resolve-btn" style="padding:6px 12px; border-radius:8px; border:1px solid #B08D57; background:#FFFEFB; cursor:pointer; font-family:inherit;">Résoudre</button></div>';
       el.style.display = 'block';
       document.getElementById('conflict-resolve-btn').addEventListener('click', () => save());
+    } else if (kind === 'fail') {
+      const f = msg || {};
+      el.innerHTML = '<div class="ab ab-w" role="alert"><div><strong>Non enregistré.</strong> ' + esc(f.text || '') + '</div>' + (f.retry ? '<button type="button" id="save-retry-btn" class="ab-btn">Réessayer</button>' : '') + '</div>';
+      el.style.display = 'block';
+      const rb = document.getElementById('save-retry-btn');
+      if (rb) rb.addEventListener('click', () => { rb.disabled = true; rb.textContent = 'Enregistrement…'; save(); });
     } else if (kind === 'info') {
       el.innerHTML = '<div class="ab ab-i" role="status"><strong>' + esc(msg || '') + '</strong></div>';
       el.style.display = 'block';
@@ -1132,7 +1157,7 @@ html, body {
       baseScis = snapshotNorm(mergedScis);
       baseProps = snapshotNorm(mergedProps);
       flashSaved();
-      if (authExpired || conflictPending) { authExpired = false; conflictPending = false; showAuthBanner('saved'); }
+      if (authExpired || conflictPending || saveFailPending) { authExpired = false; conflictPending = false; saveFailPending = false; showAuthBanner('saved'); }
       if (o.resolution || viewedChanged) render();
       return true;
     } catch(e) {
@@ -1145,7 +1170,9 @@ html, body {
       }
       // Le message reste affiché tant qu'aucune sauvegarde n'a réussi depuis —
       // pour ne pas manquer un échec (auparavant il disparaissait après 3 s).
-      if (flag) { flag.textContent = '⚠ Échec de la sauvegarde — vos derniers changements ne sont pas enregistrés'; flag.style.color = '#D2543B'; flag.style.fontWeight = '700'; }
+      if (flag) { flag.textContent = '⚠ Non enregistré — voir le message en haut'; flag.style.color = '#D2543B'; flag.style.fontWeight = '700'; }
+      saveFailPending = true;
+      showAuthBanner('fail', saveFailInfo(e));
       return false;
     }
   }
@@ -4513,6 +4540,7 @@ const menuToggle = document.getElementById('menu-toggle');
         background: #1C2333; color: #F3E3BF; border: 2px solid #B08D57; cursor: pointer; display: flex; align-items: center;
         font: 600 13.5px -apple-system, Helvetica, Arial, sans-serif; white-space: nowrap; box-shadow: 0 3px 10px rgba(28,35,51,.28); }
       #ai-fab:hover { background: #2A3450; }
+      #ai-fab:active, #ai-panel .ai-btn:active:not(:disabled), #ai-send:active:not(:disabled) { transform: scale(.95); filter: brightness(.9); }
       #ai-fab svg { width: 18px; height: 18px; flex: none; }
       #ai-fab .ai-lbl-court { display: none; }
       #ai-fab .ai-badge { background: #B08D57; color: #fff; font-size: 10px; font-weight: 700; border-radius: 999px; padding: 2px 7px; letter-spacing: .3px; }
