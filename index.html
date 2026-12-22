@@ -33,7 +33,18 @@
 #auth-banner .ab-w { background:#FBF0D9; color:#6B4A0F; border-bottom:1px solid #E3C98F; }
 #auth-banner .ab-i { background:#E8EEF7; color:#27446B; border-bottom:1px solid #B5C7E0; }
 #auth-banner .ab-s { background:#E4F1E6; color:#245B34; border-bottom:1px solid #A9D1B2; }
-.empty-add-btn { display:inline-block; margin:8px 0 4px; font-size:12.5px; border:1px dashed #C9BFA8; background:#FFFEFB; color:#1C2333; cursor:pointer; padding:8px 14px; border-radius:8px; }
+.rest-box { border:1px solid #DCD2B8; background:#FFFEFB; border-radius:12px; padding:16px 18px; margin-bottom:16px; font-family:-apple-system,Helvetica,Arial,sans-serif; }
+  .rest-title { font-family:'Fraunces',Georgia,serif; font-size:17px; color:#1C2333; margin-bottom:10px; }
+  .rest-date { font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:12px; color:#948B72; font-weight:400; margin-left:6px; }
+  .rest-label { font-size:11px; color:#948B72; text-transform:uppercase; letter-spacing:.04em; }
+  .rest-main { font-family:'Fraunces',Georgia,serif; font-size:28px; color:#1C2333; margin-top:2px; white-space:nowrap; }
+  .rest-line2 { margin-top:12px; padding-top:12px; border-top:1px solid #EDE4CC; }
+  .rest-sub { font-family:'Fraunces',Georgia,serif; font-size:20px; color:#B08D57; margin-top:2px; white-space:nowrap; }
+  .rest-note { font-size:12px; color:#6B5F3C; margin-top:4px; }
+  .rest-foot { color:#948B72; margin-top:12px; }
+  .rest-warn { margin-top:12px; padding:10px 12px; background:#FBEAD3; border-radius:8px; font-size:12.5px; color:#8a3324; line-height:1.5; }
+  .rest-warn a { color:#8a3324; font-weight:600; text-decoration:underline; white-space:nowrap; }
+  .empty-add-btn { display:inline-block; margin:8px 0 4px; font-size:12.5px; border:1px dashed #C9BFA8; background:#FFFEFB; color:#1C2333; cursor:pointer; padding:8px 14px; border-radius:8px; }
   .empty-add-btn:hover { border-style:solid; background:#F6EFDD; }
   .manque-note { font-family:-apple-system,Helvetica,Arial,sans-serif; margin-top:6px; font-size:12.5px; color:#8a3324; line-height:1.5; }
   .manque-note a { color:#8a3324; font-weight:600; text-decoration:underline; }
@@ -389,6 +400,13 @@ html, body {
 #sci-app .loyer-month-row.row-partiel { background: #FBEAD3; border-radius: 6px; padding-left: 8px; padding-right: 8px; }
 #sci-app .loyer-month-row.row-impaye { background: #FBDFDA; border-radius: 6px; padding-left: 8px; padding-right: 8px; }
 #sci-app .loyer-month-row.row-attente-paiement { background: #FBF7EE; }
+#sci-app .lm-fix { margin-left: 6px; font-family: -apple-system, sans-serif; font-size: 11px; border: 1px solid #DCD2B8; background: #FFFEFB; color: #1C2333; padding: 2px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+#sci-app .lm-fix:hover { background: #F6EFDD; }
+#sci-app .lm-lock { font-size: 10px; margin-left: 2px; }
+#sci-app .loyer-month-row.is-locked select:disabled, #sci-app .loyer-month-row.is-locked input:disabled { background: transparent; border-color: transparent; color: #1C2333; opacity: 1; -webkit-text-fill-color: #1C2333; cursor: default; }
+#sci-app .loyer-month-row.is-locked select:disabled { appearance: none; -webkit-appearance: none; }
+#sci-app .loyer-month-row.is-locked input[type=date]:disabled::-webkit-calendar-picker-indicator { display: none; }
+#sci-app .loyer-month-row.is-locked .lm-del { opacity: .3; cursor: not-allowed; }
 #sci-app .lm-tag-red { color: #B0452E; font-weight: 600; font-style: normal; }
 /* En-têtes de colonnes (registre des loyers et tableau d'amortissement) */
 #sci-app .col-head { display: flex; align-items: flex-end; gap: 8px 10px; padding: 4px 12px 6px; font-family: -apple-system, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #948B72; border-bottom: 1px solid #DCD2B8; }
@@ -406,22 +424,23 @@ html, body {
 #sci-app .ch-total { flex: 0 0 170px; text-align: right; }
 #sci-app .ch-label { flex: 1 1 100px; }
 #sci-app .credit-month-row .cm2-figure-label { display: none; }
-#sci-app .credit-month-row .lf-statut, #sci-app .col-head.cc .ch-statut { flex: 0 0 110px; }
-#sci-app .credit-month-row .lf-date, #sci-app .col-head.cc .ch-date { flex: 0 0 130px; }
-#sci-app .col-head.cc .ch-label { flex: 0 0 130px; }
-#sci-app .col-head.cc .ch-fig { flex: 1 1 90px; }
+#sci-app .credit-month-row .lf-statut, #sci-app .col-head.cc .ch-statut { flex: 0 0 100px; }
+#sci-app .credit-month-row .lf-date, #sci-app .col-head.cc .ch-date { flex: 0 0 126px; }
+#sci-app .col-head.cc .ch-label { flex: 0 0 112px; }
+#sci-app .col-head.cc { gap: 6px; }
+#sci-app .col-head.cc .ch-fig { flex: 1 1 76px; min-width: 0; white-space: nowrap; }
 
 #sci-app .credit-month-row {
-  display: flex; align-items: center; gap: 10px; padding: 8px 8px; margin-bottom: 4px;
+  display: flex; align-items: center; gap: 6px; padding: 8px 8px; margin-bottom: 4px;
   font-family: -apple-system, sans-serif; font-size: 12px; border-bottom: 1px solid #EDE4CC; border-radius: 6px;
 }
 #sci-app .credit-month-row.row-verse { background: #E4F0E7; }
 #sci-app .credit-month-row.row-future { opacity: 0.5; }
-#sci-app .cm2-label { flex: 0 0 130px; font-weight: 600; }
-#sci-app .cm2-figure { flex: 1 1 90px; display: flex; flex-direction: column; }
+#sci-app .cm2-label { flex: 0 0 112px; font-weight: 600; }
+#sci-app .cm2-figure { flex: 1 1 76px; min-width: 0; display: flex; flex-direction: column; white-space: nowrap; font-size: 11.5px; }
 #sci-app .cm2-figure-label { font-size: 9.5px; color: #948B72; text-transform: uppercase; }
-#sci-app .credit-month-row select { flex: 0 0 110px; font-family: -apple-system, sans-serif; font-size: 12px; padding: 5px 7px; border: 1px solid #DCD2B8; background: #FFFEFB; border-radius: 6px; }
-#sci-app .credit-month-row input[type=date] { flex: 0 0 130px; font-family: -apple-system, sans-serif; font-size: 12px; padding: 5px 7px; border: 1px solid #DCD2B8; background: #FFFEFB; border-radius: 6px; }
+#sci-app .credit-month-row select { flex: 0 0 100px; font-family: -apple-system, sans-serif; font-size: 12px; padding: 5px 7px; border: 1px solid #DCD2B8; background: #FFFEFB; border-radius: 6px; }
+#sci-app .credit-month-row input[type=date] { flex: 0 0 126px; font-family: -apple-system, sans-serif; font-size: 12px; padding: 5px 7px; border: 1px solid #DCD2B8; background: #FFFEFB; border-radius: 6px; }
 #sci-app .lm-label { flex: 1 1 140px; }
 #sci-app .lm-tag { font-size: 10px; color: #948B72; font-style: italic; }
 #sci-app .loyer-month-row select { flex: 0 0 120px; font-family: -apple-system, sans-serif; font-size: 12px; padding: 5px 7px; border: 1px solid #DCD2B8; background: #FFFEFB; border-radius: 6px; }
@@ -519,6 +538,7 @@ html, body {
   let inseeLookupError = '';
   let sidebarSearch = '';
   let mobileSidebarOpen = false;
+  const unlockedLoyers = new Set(); // mois « Versé » déverrouillés par « Corriger » (le temps de la fiche ouverte)
   let renderedViewKey = null;
   const scrollMemory = {};
   let docAnalysisBusy = false;
@@ -791,7 +811,9 @@ html, body {
       }
       if (l && r) {
         const edited = touched.has(id) && normItem(l) !== b;
-        if (!edited) { out.push(r); return; }
+        // Rien de modifié par vous : on adopte la version du serveur, mais on garde votre objet en mémoire quand le contenu est
+        // identique. Sinon les champs de la page restent branchés sur un objet périmé et la modification suivante est perdue.
+        if (!edited) { out.push(normItem(l) === rn ? l : r); return; }
         if (b !== undefined && rn !== b) {
           conflicts.push({ kind, id, label: labelOf(l), type: 'modifie' });
           out.push(resolution === 'theirs' ? r : l);
@@ -1226,7 +1248,7 @@ html, body {
   function formatMoney(v){
     const n = parseNum(v);
     if (n === null) return esc(v) || '—';
-    return n.toLocaleString('fr-FR') + ' €';
+    return n.toLocaleString('fr-FR') + '\u00A0€';
   }
 
   function formatSurface(n){
@@ -1811,6 +1833,68 @@ html, body {
     return { months, loyerHT: Math.round(loyerHT*100)/100, charges: Math.round(charges*100)/100, tva, totalTTC, allVerse, anyData };
   }
 
+  // ---- Crédit : capital restant dû à ce jour, total restant avec intérêts, échéances passées non pointées ----
+  function creditRemaining(p){
+    const reg = p.credit_registre || {};
+    const depart = p.credit_date_depart ? new Date(p.credit_date_depart) : null;
+    const day = (depart && !isNaN(depart.getTime())) ? depart.getDate() : 1;
+    const today = new Date(); today.setHours(0,0,0,0);
+    const rows = [];
+    Object.keys(reg).forEach(y => Object.keys(reg[y]).forEach(m => {
+      const e = reg[y][m];
+      const mens = parseNum(e.mensualite);
+      if (mens === null) return; // mois sans chiffres d'échéancier : ignoré
+      const last = new Date(parseInt(y,10), parseInt(m,10), 0).getDate();
+      rows.push({ y, m, e, mens, cap: parseNum(e.capital), int: parseNum(e.interets), crd: parseNum(e.crd),
+        due: new Date(parseInt(y,10), parseInt(m,10)-1, Math.min(day, last)) });
+    }));
+    if (!rows.length) return null;
+    rows.sort((a,b) => a.due - b.due);
+    const past = rows.filter(r => r.due <= today);
+    const future = rows.filter(r => r.due > today);
+    let capital = null;
+    for (let i = past.length - 1; i >= 0; i--) { if (past[i].crd !== null) { capital = past[i].crd; break; } }
+    if (capital === null) {
+      const f = future.find(r => r.crd !== null && r.cap !== null);
+      if (f) capital = Math.round((f.crd + f.cap) * 100) / 100;
+      else if (!past.length) capital = parseNum(p.credit_montant);
+    }
+    if (!future.length) capital = 0;
+    const total = Math.round(future.reduce((t, r) => t + r.mens, 0) * 100) / 100;
+    const interets = Math.round(future.reduce((t, r) => t + (r.int || 0), 0) * 100) / 100;
+    const unpaid = rows.filter(r => r.due < today && r.e.statut !== 'verse');
+    return { capital, total, interets, nbRestantes: future.length, unpaid, today };
+  }
+  function creditRemainingHtml(p){
+    const r = creditRemaining(p);
+    const eur = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00A0€';
+    const MN = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+    if (!r) {
+      return `<div class="rest-box"><div class="rest-title">Restant à rembourser</div>
+        <div class="gen-note" style="margin:0;">Pas de tableau d'amortissement pour ce prêt : importez-le (bouton « Lire un document » de l'onglet Documents) pour calculer le capital restant dû.</div></div>`;
+    }
+    const warn = r.unpaid.length ? `<div class="rest-warn">
+        <b>${r.unpaid.length} échéance${r.unpaid.length > 1 ? 's' : ''} passée${r.unpaid.length > 1 ? 's' : ''} non marquée${r.unpaid.length > 1 ? 's' : ''} payée${r.unpaid.length > 1 ? 's' : ''}</b>
+        (${r.unpaid.length > 6 ? esc(MN[parseInt(r.unpaid[0].m,10)-1] + ' ' + r.unpaid[0].y) + ' à ' + esc(MN[parseInt(r.unpaid[r.unpaid.length-1].m,10)-1] + ' ' + r.unpaid[r.unpaid.length-1].y)
+          : r.unpaid.map(u => esc(MN[parseInt(u.m,10)-1] + ' ' + u.y)).join(', ')}).
+        <a href="#" class="rest-goto" data-year="${esc(r.unpaid[0].y)}" data-month="${esc(r.unpaid[0].m)}">Les pointer dans le tableau</a>
+      </div>` : '';
+    return `<div class="rest-box">
+      <div class="rest-title">Restant à rembourser <span class="rest-date">au ${r.today.toLocaleDateString('fr-FR')}</span></div>
+      <div class="rest-line">
+        <div class="rest-label">Capital restant dû à ce jour</div>
+        <div class="rest-main">${r.capital === null ? '—' : eur(r.capital)}</div>
+      </div>
+      <div class="rest-line rest-line2">
+        <div class="rest-label">Total restant à payer, intérêts compris</div>
+        <div class="rest-sub">${eur(r.total)}</div>
+        <div class="rest-note">dont ${eur(r.interets)} d'intérêts · ${r.nbRestantes} échéance${r.nbRestantes > 1 ? 's' : ''} à venir</div>
+      </div>
+      <div class="rest-note rest-foot">Calculé d'après le tableau d'amortissement : les échéances dont la date est passée sont comptées comme réglées.</div>
+      ${warn}
+    </div>`;
+  }
+
   function renderCreditRegistre(p){
     if (!p.credit_registre) p.credit_registre = {};
     const years = Object.keys(p.credit_registre).sort();
@@ -1893,20 +1977,25 @@ html, body {
             : status === 'attente-paiement' ? ' <span class="lm-tag">paiement attendu</span>'
             : '';
           const amounts = loyerMonthAmounts(p, entry, defaultMontant, defaultCharges);
+          const isVerse = entry.statut === 'verse';
+          const isUnlocked = unlockedLoyers.has(y + '-' + mm);
+          const locked = isVerse && !isUnlocked;
+          const dis = locked ? 'disabled' : '';
+          const fixBtn = isVerse ? `<button type="button" class="lm-fix" data-year="${y}" data-month="${mm}">${locked ? 'Corriger' : 'Verrouiller'}</button>` : '';
           return `
-            <div class="loyer-month-row row-${status}" data-year="${y}" data-month="${mm}">
-              <span class="lm-label">${name} ${y}${tag}</span>
-              <span class="lf lf-statut" data-l="Statut"><select class="lm-statut">
+            <div class="loyer-month-row row-${status}${locked ? ' is-locked' : ''}" data-year="${y}" data-month="${mm}">
+              <span class="lm-label">${name} ${y}${tag}${locked ? ' <span class="lm-lock" title="Verrouillé">🔒</span>' : ''} ${fixBtn}</span>
+              <span class="lf lf-statut" data-l="Statut"><select class="lm-statut" ${dis}>
                 <option value="impaye" ${entry.statut==='impaye'?'selected':''}>Non versé</option>
                 <option value="partiel" ${entry.statut==='partiel'?'selected':''}>Partiellement versé</option>
                 <option value="verse" ${entry.statut==='verse'?'selected':''}>Versé</option>
               </select></span>
-              <span class="lf lf-date" data-l="Date de versement"><input type="date" class="lm-date" value="${esc(entry.date)}" style="${entry.statut==='impaye'?'visibility:hidden;':''}"></span>
-              <span class="lf lf-montant" data-l="Loyer HT"><input type="text" class="lm-montant" value="${esc(entry.montant)}" placeholder="${defaultMontant?formatMoney(defaultMontant):'Loyer HT'}"></span>
-              <span class="lf lf-charges" data-l="Charges"><input type="text" class="lm-charges" value="${esc(entry.charges)}" placeholder="${defaultCharges?formatMoney(defaultCharges):'Charges'}"></span>
+              <span class="lf lf-date" data-l="Date de versement"><input type="date" class="lm-date" ${dis} value="${esc(entry.date)}" style="${entry.statut==='impaye'?'visibility:hidden;':''}"></span>
+              <span class="lf lf-montant" data-l="Loyer HT"><input type="text" class="lm-montant" ${dis} value="${esc(entry.montant)}" placeholder="${defaultMontant?formatMoney(defaultMontant):'Loyer HT'}"></span>
+              <span class="lf lf-charges" data-l="Charges"><input type="text" class="lm-charges" ${dis} value="${esc(entry.charges)}" placeholder="${defaultCharges?formatMoney(defaultCharges):'Charges'}"></span>
               <span class="lm-total" data-l="TVA et total TTC">TVA ${formatMoney(amounts.tva)} · TTC ${formatMoney(amounts.totalTTC)}</span>
               <input type="text" class="lm-montant-paye" value="${esc(entry.montant_paye)}" placeholder="Montant versé (total)" style="${entry.statut!=='partiel'?'display:none;':''}">
-              <button class="lm-del" data-year="${y}" data-month="${mm}" title="Supprimer ce mois">✕</button>
+              <button class="lm-del" ${dis} data-year="${y}" data-month="${mm}" title="${locked ? 'Verrouillé : cliquez sur Corriger pour modifier' : 'Supprimer ce mois'}">✕</button>
             </div>
           `;
         }).join('') || "<div class=\"gen-note\" style=\"margin-top:0;\">Aucun mois suivi cette année-là.</div>";
@@ -2059,7 +2148,7 @@ html, body {
         { key: 'credit_frais_garantie', label: 'Frais de garantie', format: formatMoney },
         { key: 'credit_type_garantie', label: 'Type de garantie', placeholder: 'ex. Hypothèque + caution personnelle' }
       ]);
-      return top + renderCreditRegistre(p);
+      return creditRemainingHtml(p) + top + renderCreditRegistre(p);
     }
     if (tab === 'location') {
       return fieldsPanel(p, [
@@ -2901,6 +2990,7 @@ html, body {
     const prevY = window.scrollY;
     const prevIdx = (app.querySelector('.index') || {}).scrollTop || 0;
     const keyChanged = renderedViewKey !== null && renderedViewKey !== viewKey;
+    if (keyChanged) unlockedLoyers.clear();
     if (renderedViewKey !== null) scrollMemory[renderedViewKey] = prevY;
     renderedViewKey = viewKey;
 
@@ -2951,6 +3041,16 @@ const menuToggle = document.getElementById('menu-toggle');
     const goOverview = document.getElementById('go-overview');
         if (goOverview) goOverview.addEventListener('click', () => { viewMode = 'overview'; mobileSidebarOpen = false; render(); });
 
+    app.querySelectorAll('.rest-goto').forEach(a => a.addEventListener('click', ev => {
+      ev.preventDefault();
+      expandedCreditYear = a.dataset.year; render();
+      setTimeout(() => {
+        const row = document.querySelector(`.credit-month-row[data-year="${a.dataset.year}"][data-month="${a.dataset.month}"]`);
+        if (!row) return;
+        row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        row.classList.add('goto-flash'); setTimeout(() => row.classList.remove('goto-flash'), 2200);
+      }, 60);
+    }));
     app.querySelectorAll('.empty-add-btn[data-empty-add]').forEach(b => b.addEventListener('click', () => runEmptyAdd(b.dataset.emptyAdd)));
 
     app.querySelectorAll('.copy-field-btn').forEach(el => {
@@ -3543,9 +3643,19 @@ const menuToggle = document.getElementById('menu-toggle');
             const amounts = loyerMonthAmounts(p, entryRef, defaultMontant, defaultCharges);
             if (totalSpan) totalSpan.textContent = `TVA ${formatMoney(amounts.tva)} · TTC ${formatMoney(amounts.totalTTC)}`;
           };
+          const fixBtnEl = row.querySelector('.lm-fix');
+          if (fixBtnEl) fixBtnEl.addEventListener('click', () => {
+            const k = y + '-' + m;
+            if (unlockedLoyers.has(k)) { unlockedLoyers.delete(k); render(); return; }
+            if (!window.confirm(`Corriger ${MONTH_NAMES_FULL[parseInt(m,10)-1]} ${y} ?\n\nLe statut, la date et les montants de ce mois versé seront déverrouillés.`)) return;
+            unlockedLoyers.add(k);
+            render();
+          });
           statutSel.addEventListener('change', () => {
             const entryRef = p.loyer_registre[y][m];
             entryRef.statut = statutSel.value;
+            // le mois qu'on vient de passer à « Versé » reste modifiable pour saisir la date et les montants
+            if (statutSel.value === 'verse') unlockedLoyers.add(y + '-' + m);
             if (!entryRef.montant) {
               const defaultMontant = p.loyer ? defaultMonthlyLoyer(p) : null;
               if (defaultMontant) entryRef.montant = String(defaultMontant);
