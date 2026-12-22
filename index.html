@@ -26,6 +26,13 @@
   <div id="google-btn" style="display:flex; justify-content:center;"></div>
     <div id="google-gate-error" style="color:#D2543B; font-size:12px; margin-top:14px; display:none;">Ce compte Google n'est pas autorisé à accéder à ce registre.</div>
 </div>
+<style>
+#auth-banner { display:none; position:sticky; top:0; z-index:9999; font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:13px; }
+#auth-banner .ab { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:10px 16px; line-height:1.5; }
+#auth-banner .ab-w { background:#FBF0D9; color:#6B4A0F; border-bottom:1px solid #E3C98F; }
+#auth-banner .ab-s { background:#E4F1E6; color:#245B34; border-bottom:1px solid #A9D1B2; }
+</style>
+<div id="auth-banner" aria-live="polite"></div>
 <div id="sci-app" style="display:none;"></div>
 <datalist id="banks-list">
   <option value="BNP Paribas">
@@ -101,6 +108,12 @@
     function onGoogleCredential(response){
           googleGateError.style.display = 'none';
           window.GOOGLE_ID_TOKEN = response.credential;
+          if (window.__appStarted) {
+                  // Reconnexion en cours de session : on garde les données à l'écran
+                  // et on relance seulement l'enregistrement (pas de rechargement).
+                  if (typeof window.onReauthDone === 'function') window.onReauthDone();
+                  return;
+          }
           googleGate.style.display = 'none';
           appEl.style.display = 'block';
           if (typeof window.startApp === 'function') {
@@ -110,6 +123,8 @@
           }
     }
     window.onGoogleAuthRejected = function(){
+          window.__appStarted = false;
+          googleGateError.textContent = "Ce compte Google n'est pas autorisé à accéder à ce registre. Choisissez un autre compte ci-dessous.";
           appEl.style.display = 'none';
           googleGate.style.display = 'block';
           googleGateError.style.display = 'block';
@@ -493,6 +508,7 @@ html, body {
       // Sécurité : si le chargement échoue, on NE bascule PAS sur des données
       // par défaut et on INTERDIT toute sauvegarde, pour ne jamais risquer
       // d'écraser les vraies données avec un jeu de données vide ou minimal.
+      if (e && e.message === 'unauthorized') { window.onGoogleAuthRejected(); return; }
       console.error('Erreur de chargement du registre — sauvegarde désactivée par sécurité', e);
       scis = [];
       properties = [];
@@ -509,6 +525,31 @@ html, body {
   let dataLoaded = false;
   let loadError = false;
 
+  let authExpired = false;
+  let authHideTimer = null;
+  function hideAuthBanner(){
+    const el = document.getElementById('auth-banner');
+    if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+  }
+  function showAuthBanner(kind){
+    const el = document.getElementById('auth-banner');
+    if (!el) return;
+    clearTimeout(authHideTimer);
+    if (kind === 'expired') {
+      authExpired = true;
+      el.innerHTML = '<div class="ab ab-w" role="alert"><div><strong>Session Google expirée.</strong> Vos dernières modifications ne sont pas encore enregistrées. Elles restent à l\'écran.</div><div id="auth-banner-btn"></div></div>';
+      el.style.display = 'block';
+      try {
+        window.google.accounts.id.renderButton(document.getElementById('auth-banner-btn'), { theme: 'outline', size: 'medium', shape: 'pill', text: 'signin_with' });
+      } catch(err) { console.error('Bouton de reconnexion indisponible', err); }
+    } else if (kind === 'saved') {
+      el.innerHTML = '<div class="ab ab-s" role="status"><strong>Modifications enregistrées.</strong></div>';
+      el.style.display = 'block';
+      authHideTimer = setTimeout(hideAuthBanner, 4000);
+    }
+  }
+  window.onReauthDone = function(){ hideAuthBanner(); save(); };
+
   async function save(){
     if (!dataLoaded) {
       console.error('Sauvegarde bloquée : le chargement initial des données n\'a pas réussi.');
@@ -519,6 +560,7 @@ html, body {
     try {
             const res = await fetch(BACKEND_URL + '?id_token=' + encodeURIComponent(window.GOOGLE_ID_TOKEN || ''));
       const remote = await res.json();
+      if (remote && remote.error) throw new Error(remote.error);
       const remoteScis = remote.scis || [];
       const remoteProps = remote.properties || [];
 
@@ -544,10 +586,16 @@ html, body {
       const json = await postRes.json();
       if (json.error) throw new Error(json.error);
       flashSaved();
+      if (authExpired) { authExpired = false; showAuthBanner('saved'); }
       return true;
     } catch(e) {
       console.error('Erreur de sauvegarde', e);
       const flag = document.getElementById('save-flag');
+      if (e && e.message === 'unauthorized') {
+        showAuthBanner('expired');
+        if (flag) { flag.textContent = 'Non enregistré'; flag.style.color = '#D2543B'; flag.style.fontWeight = '700'; }
+        return false;
+      }
       // Le message reste affiché tant qu'aucune sauvegarde n'a réussi depuis —
       // pour ne pas manquer un échec (auparavant il disparaissait après 3 s).
       if (flag) { flag.textContent = '⚠ Échec de la sauvegarde — vos derniers changements ne sont pas enregistrés'; flag.style.color = '#D2543B'; flag.style.fontWeight = '700'; }
@@ -3515,8 +3563,8 @@ const menuToggle = document.getElementById('menu-toggle');
     }
   };
 
-  window.startApp = function(){ initAssistant(); return load(); };
-  if (window.__pendingAppStart) { initAssistant(); load(); }
+  window.startApp = function(){ window.__appStarted = true; if (!window.__assistantInit) { window.__assistantInit = true; initAssistant(); } return load(); };
+  if (window.__pendingAppStart) { window.startApp(); }
 })();
 </script>
 </body>
