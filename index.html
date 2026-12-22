@@ -1879,7 +1879,9 @@ html, body {
     const total = Math.round(future.reduce((t, r) => t + r.mens, 0) * 100) / 100;
     const interets = Math.round(future.reduce((t, r) => t + (r.int || 0), 0) * 100) / 100;
     const unpaid = rows.filter(r => r.due < today && r.e.statut !== 'verse');
-    return { capital, total, interets, nbRestantes: future.length, unpaid, today };
+    // Si l'échéance dépasse capital + intérêts (assurance emprunteur comprise dans la mensualité), on le dit et on chiffre l'assurance.
+    const assurance = Math.round(future.reduce((t, r) => (r.cap !== null && r.int !== null && r.mens - r.cap - r.int > 0.05) ? t + (r.mens - r.cap - r.int) : t, 0) * 100) / 100;
+    return { capital, total, interets, assurance, nbRestantes: future.length, unpaid, today };
   }
   function creditRemainingHtml(p){
     const r = creditRemaining(p);
@@ -1902,9 +1904,9 @@ html, body {
         <div class="rest-main">${r.capital === null ? '—' : eur(r.capital)}</div>
       </div>
       <div class="rest-line rest-line2">
-        <div class="rest-label">Total restant à payer, intérêts compris</div>
+        <div class="rest-label">Total restant à payer, ${r.assurance > 0 ? 'intérêts et assurance compris' : 'intérêts compris'}</div>
         <div class="rest-sub">${eur(r.total)}</div>
-        <div class="rest-note">dont ${eur(r.interets)} d'intérêts · ${r.nbRestantes} échéance${r.nbRestantes > 1 ? 's' : ''} à venir</div>
+        <div class="rest-note">dont ${eur(r.interets)} d'intérêts${r.assurance > 0 ? ' et ' + eur(r.assurance) + ' d\'assurance' : ''} · ${r.nbRestantes} échéance${r.nbRestantes > 1 ? 's' : ''} à venir</div>
       </div>
       <div class="rest-note rest-foot">Calculé d'après le tableau d'amortissement : les échéances dont la date est passée sont comptées comme réglées.</div>
       ${warn}
