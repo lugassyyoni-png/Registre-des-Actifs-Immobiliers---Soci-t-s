@@ -269,6 +269,10 @@ html, body {
 #sci-app .add-menu .add-sci::before { content: '+'; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #1C2333; color: #FBF7EE; font-size: 12px; line-height: 1; flex-shrink: 0; }
 #sci-app .add-menu .add-opt::before { content: ''; width: 6px; height: 6px; margin: 0 5px; border-radius: 50%; background: #B08D57; flex-shrink: 0; }
 #sci-app .add-menu .add-sci:hover, #sci-app .add-menu .add-opt:hover { background: #ECE1C4; color: #1C2333; }
+#sci-app .add-menu .add-back { display: block; width: 100%; margin: 0 0 2px; padding: 8px 10px; border: none; border-bottom: 1px solid #E5DCC4; border-radius: 7px 7px 0 0; background: transparent; text-align: left; font: 600 11.5px -apple-system, sans-serif; color: #948B72; cursor: pointer; }
+#sci-app .add-menu .add-back:hover { color: #1C2333; }
+#sci-app .add-menu .add-bien::before { content: '+'; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin: 0; border-radius: 50%; background: #1C2333; color: #FBF7EE; font-size: 12px; line-height: 1; flex-shrink: 0; }
+#sci-app .add-chev { margin-left: auto; color: #948B72; }
 #sci-app .add-menu .add-sub { margin: 6px 10px 2px; padding-top: 8px; border-top: 1px solid #E5DCC4; font: 600 10.5px -apple-system, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #948B72; }
 #sci-app .sidebar-legend { margin: 18px 12px 6px; padding-top: 10px; border-top: 1px solid #E5DCC4; }
 #sci-app .sci-group-head {
@@ -649,7 +653,7 @@ html, body {
   let inseeLookupResult = null;
   let inseeLookupError = '';
   let sidebarSearch = '';
-  let addMenuOpen = false;
+  let addMenuOpen = false, addMenuStep = '';
   let mobileSidebarOpen = false;
   const unlockedLoyers = new Set(); // mois « Versé » déverrouillés par « Corriger » (le temps de la fiche ouverte)
   let renderedViewKey = null;
@@ -3281,9 +3285,15 @@ html, body {
     });
     indexHtml += `<button type="button" class="add-item" id="add-toggle" aria-expanded="${addMenuOpen ? 'true' : 'false'}">+ Ajouter</button>
       <div class="add-menu ${addMenuOpen ? 'open' : ''}">
-        <button type="button" class="add-sci" id="add-sci">Une SCI</button>
-        ${scis.length === 1 ? '<button type="button" class="add-item add-opt" id="add-prop">Un bien</button>' : ''}
-        ${scis.length > 1 ? `<div class="add-sub">Un bien dans…</div>${scis.map(sc => `<button type="button" class="add-item add-opt" data-add-prop-sci="${esc(sc.id)}">${esc(sc.nom)}</button>`).join('')}<button type="button" id="add-prop" tabindex="-1" aria-hidden="true" style="display:none"></button>` : ''}
+        ${addMenuStep === 'sci' && scis.length > 1 ? `
+          <button type="button" class="add-back" id="add-back">‹ Un bien dans quelle SCI ?</button>
+          ${scis.map(sc => `<button type="button" class="add-item add-opt" data-add-prop-sci="${esc(sc.id)}">${esc(sc.nom)}</button>`).join('')}
+        ` : `
+          <button type="button" class="add-sci" id="add-sci">Une SCI</button>
+          ${scis.length === 1 ? '<button type="button" class="add-item add-opt add-bien" id="add-prop">Un bien</button>' : ''}
+          ${scis.length > 1 ? '<button type="button" class="add-item add-opt add-bien" id="add-bien-choose">Un bien <span class="add-chev">›</span></button>' : ''}
+        `}
+        ${scis.length > 1 ? '<button type="button" id="add-prop" tabindex="-1" aria-hidden="true" style="display:none"></button>' : ''}
       </div>`;
     indexHtml += `
     <div class="sidebar-legend">
@@ -3579,10 +3589,14 @@ const menuToggle = document.getElementById('menu-toggle');
     });
 
     const addToggle = document.getElementById('add-toggle');
-    if (addToggle) addToggle.addEventListener('click', () => { addMenuOpen = !addMenuOpen; render(); });
+    if (addToggle) addToggle.addEventListener('click', () => { addMenuOpen = !addMenuOpen; addMenuStep = ''; render(); });
+    const addChoose = document.getElementById('add-bien-choose');
+    if (addChoose) addChoose.addEventListener('click', () => { addMenuStep = 'sci'; render(); });
+    const addBack = document.getElementById('add-back');
+    if (addBack) addBack.addEventListener('click', () => { addMenuStep = ''; render(); });
     const addSciBtn = document.getElementById('add-sci');
     if (addSciBtn) addSciBtn.addEventListener('click', async () => {
-      addMenuOpen = false; render();
+      addMenuOpen = false; addMenuStep = ''; render();
       const nom = await uiPrompt({ title: 'Nouvelle SCI', label: 'Nom de la nouvelle SCI', confirmLabel: 'Créer', validate: v => v.trim() ? '' : 'Saisissez un nom.' });
       if (!nom) return;
       const ns = { id: uid('sci'), nom: nom, siren:'', adresse_siege:'', gerant:'', date_creation:'', associes: '', notes: '', email_envoi: '', email_cc: '' };
@@ -3594,7 +3608,7 @@ const menuToggle = document.getElementById('menu-toggle');
 
     const addPropBtn = document.getElementById('add-prop');
     const createProp = (targetSci) => {
-      addMenuOpen = false;
+      addMenuOpen = false; addMenuStep = '';
       mobileSidebarOpen = false;
       const np = blankProp(targetSci);
       properties.push(np);
