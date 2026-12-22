@@ -2757,6 +2757,10 @@ html, body {
     const cout = prix ? prix + (parseNum(p.frais_agence)||0) + (parseNum(p.frais_notaire)||0) : null;
     const loyerM = parseNum(p.loyer) ? parseNum(p.loyer)/12 : parseNum(p.bail_loyer_mensuel);
     const loyerAn = loyerM !== null && loyerM !== 0 ? loyerM*12 : null;
+    const filled = v => v === 0 || parseNum(v) !== null;   // « 0 » est une réponse valable (aucun frais)
+    const fraisManque = [];
+    if (!filled(p.frais_agence)) fraisManque.push({ lbl: "d'agence", sel: '[data-f="frais_agence"]' });
+    if (!filled(p.frais_notaire)) fraisManque.push({ lbl: 'de notaire', sel: '[data-f="frais_notaire"]' });
     const sans = !!p.sans_credit;
     const cr = sans ? null : creditRemaining(p);
     const mensRaw = parseNum(p.credit_mensualite);
@@ -2766,6 +2770,7 @@ html, body {
     const missing = [];
     if (!valeur) missing.push({ key: 'valeur', label: 'Valeur estimée', tab: 'identification', sel: '[data-f="valeur"]' });
     if (!prix) missing.push({ key: 'prix', label: "Prix d'achat", tab: 'identification', sel: '[data-f="prix_achat"]' });
+    if (fraisManque.length) missing.push({ key: 'frais', label: 'Frais ' + fraisManque.map(x => x.lbl).join(' et ') + ' (mettre 0 si aucun)', tab: 'identification', sel: fraisManque[0].sel });
     if (!loyerAn) missing.push({ key: 'loyer', label: 'Loyer annuel', tab: 'loyer', sel: '[data-f="loyer"]' });
     if (!sans) {
       const parts = [];
@@ -2777,7 +2782,7 @@ html, body {
       missKeys: missing.map(m => m.key),
       okNet: !!valeur && crd !== null,
       okCf: !!loyerAn && mens !== null,
-      okRenta: !!loyerAn && !!cout,
+      okRenta: !!loyerAn && !!cout && !fraisManque.length,
       impaye: getLoyerAlerts([p]).reduce((t,a) => t + (a.amount||0), 0) };
   }
   function incompleteBannerHtml(p){
@@ -2848,7 +2853,7 @@ html, body {
           <div class="ov2-right"><div class="ov2-l">Rentabilité nette</div><div class="ov2-big green">${st.renta.cout ? pct1(st.renta.loyer / st.renta.cout * 100) : '—'}</div></div>
         </div>
         ${inc(st.loyers.missing, 'dans les loyers')}
-        ${inc(st.renta.missing.filter(r => r.f.loyerAn), 'dans la rentabilité (prix d\'achat manquant)')}
+        ${inc(st.renta.missing.filter(r => r.f.loyerAn), 'dans la rentabilité (prix d\'achat ou frais manquants)')}
       </div>`;
 
     // Cash-flow théorique
