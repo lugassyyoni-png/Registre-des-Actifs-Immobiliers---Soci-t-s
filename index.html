@@ -874,6 +874,7 @@ html, body {
       if (json.error) throw new Error(json.error);
       scis = (json.scis && json.scis.length) ? json.scis : defaultScis;
       properties = (json.properties && json.properties.length) ? json.properties : defaultProperties;
+      properties.forEach(normalizeProp);
       baseScis = snapshotNorm(scis);
       baseProps = snapshotNorm(properties);
       dataLoaded = true;
@@ -963,6 +964,7 @@ html, body {
     if (!x) return null;
     const c = JSON.parse(JSON.stringify(x));
     delete c.documents_generes;
+    if ('sci_id' in c) normalizeProp(c);   // comparer les biens une fois mis en forme (nom = adresse, ville en minuscules)
     if (Array.isArray(c.documents)) c.documents = c.documents.filter(d => !(d && d.auto));
     return JSON.stringify(c);
   }
@@ -1069,7 +1071,7 @@ html, body {
       const remote = await res.json();
       if (remote && remote.error) throw new Error(remote.error);
       const remoteScis = remote.scis || [];
-      const remoteProps = remote.properties || [];
+      const remoteProps = (remote.properties || []).map(normalizeProp);
       // Numéro de version du fichier au moment où on le lit : le serveur refuse l'envoi si quelqu'un a enregistré entre-temps.
       const baseRev = Number(remote._rev) > 0 ? Math.floor(Number(remote._rev)) : 0;
 
@@ -1108,6 +1110,7 @@ html, body {
       // on l'adopte ET on réaffiche : ainsi ce que vous voyez est à jour avant que vous tapiez.
       const viewedBefore = (viewMode === 'detail' && selectedId) ? normItem(properties.find(x => x.id === selectedId)) : (viewMode === 'sci' && selectedSciId) ? normItem(scis.find(x => x.id === selectedSciId)) : null;
       scis = mergedScis;
+      mergedProps.forEach(normalizeProp);
       properties = mergedProps;
       const viewedAfter = (viewMode === 'detail' && selectedId) ? normItem(properties.find(x => x.id === selectedId)) : (viewMode === 'sci' && selectedSciId) ? normItem(scis.find(x => x.id === selectedSciId)) : null;
       const viewedChanged = viewedBefore !== null && viewedBefore !== viewedAfter;
@@ -1220,7 +1223,7 @@ html, body {
         periode: periodeForHistory,
         periodeDebut: formatDateFRLong(new Date(rev.date_effet)),
         bailleur: { nom: sci.nom || '', adresse: sci.adresse_siege || '', emailEnvoi: sci.email_envoi || '', emailCc: sci.email_cc || '' },
-        bien: { adresse: p.adresse || '', codePostal: p.code_postal || '', ville: p.ville || '' },
+        bien: { adresse: fmtCaps(p.adresse) || '', codePostal: p.code_postal || '', ville: fmtCaps(p.ville) || '' },
         locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '', civilite: p.locataire_civilite || '' },
         revision: {
           indiceType: rev.indice_type || '',
@@ -1246,7 +1249,7 @@ html, body {
         docType: 'taxe_fonciere',
         periode: periodeForHistory,
         bailleur: { nom: sci.nom || '', adresse: sci.adresse_siege || '', emailEnvoi: sci.email_envoi || '', emailCc: sci.email_cc || '' },
-        bien: { adresse: p.adresse || '', codePostal: p.code_postal || '', ville: p.ville || '' },
+        bien: { adresse: fmtCaps(p.adresse) || '', codePostal: p.code_postal || '', ville: fmtCaps(p.ville) || '' },
         locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '', civilite: p.locataire_civilite || '' },
         taxeFonciere: { annee: genYear, montant: montantTaxe }
       };
@@ -1262,7 +1265,7 @@ html, body {
         docType: 'regularisation_charges',
         periode: periodeForHistory,
         bailleur: { nom: sci.nom || '', adresse: sci.adresse_siege || '', emailEnvoi: sci.email_envoi || '', emailCc: sci.email_cc || '' },
-        bien: { adresse: p.adresse || '', codePostal: p.code_postal || '', ville: p.ville || '' },
+        bien: { adresse: fmtCaps(p.adresse) || '', codePostal: p.code_postal || '', ville: fmtCaps(p.ville) || '' },
         locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '', civilite: p.locataire_civilite || '' },
         regularisationCharges: { annee: genYear, provisions: provisionsAn, reelles: chargesReelles, solde: solde }
       };
@@ -1285,7 +1288,7 @@ html, body {
         periodeFin: formatDateFRLong(end),
         periodeCourte: formatDateFRShort(start) + ' au ' + formatDateFRShort(end),
         bailleur: { nom: sci.nom || '', adresse: sci.adresse_siege || '', emailEnvoi: sci.email_envoi || '', emailCc: sci.email_cc || '' },
-        bien: { adresse: p.adresse || '', codePostal: p.code_postal || '', ville: p.ville || '' },
+        bien: { adresse: fmtCaps(p.adresse) || '', codePostal: p.code_postal || '', ville: fmtCaps(p.ville) || '' },
         locataire: { nom: p.locataire_nom || '', email: p.locataire_email || '', contact: p.locataire_contact || '', civilite: p.locataire_civilite || '' },
         montants: { loyerHT: amounts.loyerHT, charges: amounts.charges, tva: amounts.tva, totalTTC: amounts.totalTTC, tvaTauxPct: tvaTauxPct }
       };
@@ -1377,9 +1380,30 @@ html, body {
   }
   function esc(s){ return (s||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function sciName(id){ const s = scis.find(x=>x.id===id); return s ? s.nom : 'Sans SCI'; }
+  // « MONTREUIL » → « Montreuil » ; seuls les textes entièrement en capitales sont modifiés
+  function fmtCaps(v){
+    const t = String(v == null ? '' : v);
+    if (!/[A-ZÀ-Ý]/.test(t) || t !== t.toUpperCase()) return t;
+    const small = ['de','du','des','la','le','les','sur','sous','en','et','lès','lez','aux','au','à','d','l'];
+    return t.toLowerCase().replace(/[a-zà-ÿœ]+/g, (w, i, all) => {
+      const prev = all.slice(0, i);
+      if (i > 0 && small.indexOf(w) !== -1 && !/^[^a-zà-ÿ]*$/.test(prev) && !/(^|\s)[^\s]*['’]$/.test(prev) || (w === 'bis' || w === 'ter')) return w;
+      return w.charAt(0).toUpperCase() + w.slice(1);
+    });
+  }
+  // Le nom d'un bien est toujours son adresse (adresse, code postal ville), jamais un nom saisi
   function propLabel(p){
-    if (p.adresse) return [p.adresse, [p.code_postal, p.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    return p.nom || 'Nouveau bien';
+    const adr = fmtCaps(p.adresse), vil = fmtCaps(p.ville);
+    if (adr) return [adr, [p.code_postal, vil].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    return 'Nouveau bien';
+  }
+  // Met en forme adresse / ville et recopie l'adresse dans « nom » (les données lues par l'assistant restent cohérentes)
+  function normalizeProp(p){
+    if (!p || typeof p !== 'object') return p;
+    if (p.adresse) p.adresse = fmtCaps(p.adresse);
+    if (p.ville) p.ville = fmtCaps(p.ville);
+    p.nom = p.adresse ? propLabel(p) : '';
+    return p;
   }
 
   function parseNum(v){
@@ -3001,7 +3025,7 @@ html, body {
   // ---- Suppression d'un bien ou d'une SCI, avec confirmation par saisie du nom ----
   let dzKey = '', dzText = '', dzOpen = false;
   function dzName(kind, x){
-    return kind === 'sci' ? String(x.nom || 'SCI sans nom').trim() : String(x.adresse || x.nom || 'Nouveau bien').trim();
+    return kind === 'sci' ? String(x.nom || 'SCI sans nom').trim() : String(propLabel(x)).trim();
   }
   function dzNorm(t){ return String(t || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
   function dangerZoneHtml(kind, x, blockedMsg){
@@ -3581,9 +3605,9 @@ const menuToggle = document.getElementById('menu-toggle');
           el.addEventListener('change', () => { p[el.dataset.f] = el.checked; save(); if (el.dataset.f === 'sans_credit') render(); });
           return;
         }
-        el.addEventListener('input', () => { p[el.dataset.f] = el.value; scheduleSave(); refreshIncBanner(p); });
+        el.addEventListener('input', () => { p[el.dataset.f] = el.value; if (['adresse','code_postal','ville'].indexOf(el.dataset.f) !== -1) { p.nom = p.adresse ? propLabel(p) : ''; const h2 = document.querySelector('#sci-app .detail h2'); if (h2) h2.textContent = propLabel(p); } scheduleSave(); refreshIncBanner(p); });
         el.addEventListener('blur', () => { save(); });
-        el.addEventListener('change', () => { p[el.dataset.f] = el.value; scheduleSave(); if (el.dataset.f === 'sci_id' || el.dataset.f === 'photo_url') render(); });
+        el.addEventListener('change', () => { p[el.dataset.f] = el.value; if (el.dataset.f === 'adresse' || el.dataset.f === 'ville') { const nv = fmtCaps(el.value); if (nv !== el.value) { p[el.dataset.f] = nv; el.value = nv; } } if (['adresse','code_postal','ville'].indexOf(el.dataset.f) !== -1) p.nom = p.adresse ? propLabel(p) : ''; scheduleSave(); if (el.dataset.f === 'sci_id' || el.dataset.f === 'photo_url') render(); });
       });
       app.querySelectorAll('.doc-label').forEach((el,i) => {
         el.addEventListener('input', () => { p.documents[i].label = el.value; scheduleSave(); });
