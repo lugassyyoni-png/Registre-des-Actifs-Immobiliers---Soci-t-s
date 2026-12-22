@@ -24,6 +24,7 @@
   <div style="font-family:'Fraunces',Georgia,serif; font-size:21px; color:#1C2333; margin-bottom:6px;">Registre des actifs immobiliers</div>
   <div style="font-size:12.5px; color:#948B72; margin-bottom:22px;">Connexion requise — seules les adresses autorisées peuvent accéder aux données</div>
   <div id="google-btn" style="display:flex; justify-content:center;"></div>
+  <div id="google-gate-hint" style="display:none; font-size:12px; color:#6B6450; margin-top:14px; line-height:1.5;"></div>
     <div id="google-gate-error" style="color:#D2543B; font-size:12px; margin-top:14px; display:none;">Ce compte Google n'est pas autorisé à accéder à ce registre.</div>
 </div>
 <style>
@@ -82,6 +83,40 @@
     const googleGateError = document.getElementById('google-gate-error');
     const appEl = document.getElementById('sci-app');
 
+    // Rappel du dernier compte qui a réussi à ouvrir le registre : seule l'adresse e-mail est
+    // mémorisée (jamais de jeton), uniquement après un chargement réussi des données.
+    const ACCOUNT_KEY = 'registre_dernier_compte';
+    const googleGateHint = document.getElementById('google-gate-hint');
+    function tokenEmail(){
+          try {
+                  const part = String(window.GOOGLE_ID_TOKEN || '').split('.')[1];
+                  if (!part) return '';
+                  const json = decodeURIComponent(escape(atob(part.replace(/-/g, '+').replace(/_/g, '/'))));
+                  const e = JSON.parse(json).email;
+                  return (typeof e === 'string' && e.indexOf('@') > 0) ? e : '';
+          } catch(e) { return ''; }
+    }
+    function rememberedAccount(){
+          try { return localStorage.getItem(ACCOUNT_KEY) || ''; } catch(e) { return ''; }
+    }
+    function showAccountHint(){
+          if (!googleGateHint) return;
+          const a = rememberedAccount();
+          if (!a) { googleGateHint.style.display = 'none'; googleGateHint.textContent = ''; return; }
+          googleGateHint.textContent = 'Dernier compte autorisé utilisé : ' + a + '. Si Google vous propose un autre compte, choisissez celui-ci.';
+          googleGateHint.style.display = 'block';
+    }
+    window.rememberGoogleAccount = function(){
+          const e = tokenEmail();
+          if (!e) return;
+          try { localStorage.setItem(ACCOUNT_KEY, e); } catch(err) {}
+    };
+    window.forgetGoogleAccountIfRefused = function(){
+          const e = tokenEmail();
+          try { if (e && localStorage.getItem(ACCOUNT_KEY) === e) localStorage.removeItem(ACCOUNT_KEY); } catch(err) {}
+    };
+    showAccountHint();
+
     let googleInitDone = false;
     let googleInitAttempts = 0;
     function initGoogleSignIn(){
@@ -125,6 +160,8 @@
     }
     window.onGoogleAuthRejected = function(msg){
           window.__appStarted = false;
+          window.forgetGoogleAccountIfRefused();
+          showAccountHint();
           googleGateError.textContent = (typeof msg === 'string' && msg) ? msg : "Ce compte Google n'est pas autorisé à accéder à ce registre. Choisissez un autre compte ci-dessous.";
           appEl.style.display = 'none';
           googleGate.style.display = 'block';
@@ -606,6 +643,7 @@ html, body {
       baseProps = snapshotNorm(properties);
       dataLoaded = true;
       loadError = false;
+      if (typeof window.rememberGoogleAccount === 'function') window.rememberGoogleAccount();
     } catch(e) {
       // Sécurité : si le chargement échoue, on NE bascule PAS sur des données
       // par défaut et on INTERDIT toute sauvegarde, pour ne jamais risquer
