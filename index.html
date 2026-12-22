@@ -33,6 +33,9 @@
 #auth-banner .ab-w { background:#FBF0D9; color:#6B4A0F; border-bottom:1px solid #E3C98F; }
 #auth-banner .ab-i { background:#E8EEF7; color:#27446B; border-bottom:1px solid #B5C7E0; }
 #auth-banner .ab-s { background:#E4F1E6; color:#245B34; border-bottom:1px solid #A9D1B2; }
+.manque-note { font-family:-apple-system,Helvetica,Arial,sans-serif; margin-top:6px; font-size:12.5px; color:#8a3324; line-height:1.5; }
+  .manque-note a { color:#8a3324; font-weight:600; text-decoration:underline; }
+  .goto-flash { outline:2px solid #C9711F !important; outline-offset:2px; border-radius:6px; background:#FBEAD3 !important; transition:background .3s; }
 </style>
 <div id="auth-banner" aria-live="polite"></div>
 <div id="sci-app" style="display:none;"></div>
@@ -1181,6 +1184,23 @@ html, body {
       p.charges_copro_trim = String(Math.round(parseNum(p.charges_copro) / 4 * 100) / 100).replace('.', ',');
     }
   }
+  // ---- « Il manque : … » sous un bouton grisé, avec lien vers le champ à remplir ----
+  function manqueHtml(items){
+    if (!items || !items.length) return '';
+    const links = items.map(it => `<a href="#" class="goto-link" data-goto-tab="${it.tab}" data-goto-sel="${esc(it.sel)}" data-goto-fallback="${esc(it.fallback || '')}">${esc(it.label)}</a>`).join(' · ');
+    return `<div class="manque-note">Il manque : ${links}</div>`;
+  }
+  function gotoField(tab, sel, fallback){
+    openTab = tab; tabEditMode = true; render();
+    setTimeout(() => {
+      const el = document.querySelector(sel) || (fallback && document.querySelector(fallback));
+      if (!el) return;
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      try { el.focus({ preventScroll: true }); } catch (e) {}
+      el.classList.add('goto-flash');
+      setTimeout(() => el.classList.remove('goto-flash'), 2200);
+    }, 60);
+  }
   function coproAn(p){
     ensureCoproTrim(p);
     const t = parseNum(p.charges_copro_trim);
@@ -2287,6 +2307,7 @@ html, body {
       if (genQuarter === null) genQuarter = monthToQuarter(currentMonth);
 
       const missingEmail = !p.locataire_email;
+      const mEmail = { label: "l'email du locataire", tab: 'location', sel: '[data-f="locataire_email"]' };
       const typeSelectHtml = `
         <select id="gen-type">
           <option value="avis" ${genDocType==='avis'?'selected':''}>Avis d'échéance</option>
@@ -2316,9 +2337,10 @@ html, body {
             <div class="id-field"><div class="id-label">Nouveau loyer</div><div class="id-value">${formatMoney(rev.nouveau_loyer)}</div></div>
             <div class="id-field"><div class="id-label">Indice (${esc(rev.indice_type)})</div><div class="id-value" style="font-size:13px;">${esc(rev.ancien_indice_valeur)} (${esc(rev.ancien_indice_trimestre)}) → ${esc(rev.nouvel_indice_valeur)} (${esc(rev.nouvel_indice_trimestre)})</div></div>
           </div>
-          ${missingEmail ? `<div class="gen-note" style="color:#B0452E;">Aucun email locataire renseigné (onglet Locataire) — impossible de générer le brouillon.</div>` : ''}
+          
           ${!sci.email_envoi ? `<div class="gen-note">Aucun email d'envoi personnalisé pour cette SCI — le brouillon partira de votre adresse Gmail principale.</div>` : ''}
           <button id="gen-submit-btn" class="sans" ${missingEmail?'disabled':''} style="margin-top:6px; border:none; background:#1C2333; color:#FBF7EE; font-size:13px; padding:10px 18px; cursor:${missingEmail?'not-allowed':'pointer'}; border-radius:8px; opacity:${missingEmail?'0.5':'1'};">${genBusy ? 'Génération en cours…' : 'Générer le document et le brouillon Gmail'}</button>
+          ${manqueHtml(missingEmail?[mEmail]:[])}
           ${genMessage ? `<div class="gen-note">${esc(genMessage)}</div>` : ''}
         ${genDraftUrl ? `<div class="gen-note"><a href="${esc(genDraftUrl)}" target="_blank" style="color:#1C2333; font-weight:600;">Ouvrir le brouillon Gmail →</a></div>` : ''}
           ${historyHtml}
@@ -2329,6 +2351,7 @@ html, body {
         const histEntry = (p.taxe_fonciere_historique || []).find(h => String(h.annee) === String(genYear));
         const resolvedMontant = histEntry ? histEntry.montant : (parseNum(p.taxe_fonciere_montant) || 0);
         const missingMontant = !resolvedMontant;
+        const tfIdx = (p.taxe_fonciere_historique || []).findIndex(h => String(h.annee) === String(genYear));
         const yearsOptions = [currentYear-1, currentYear, currentYear+1].map(y=>`<option value="${y}" ${String(y)===String(genYear)?'selected':''}>${y}</option>`).join('');
         const disabled = missingEmail || missingMontant;
         return `
@@ -2340,10 +2363,11 @@ html, body {
             <div class="id-field"><div class="id-label">Année</div><div class="id-value">${esc(genYear)}</div></div>
             <div class="id-field"><div class="id-label">Montant de la taxe foncière</div><div class="id-value">${formatMoney(resolvedMontant)}${histEntry ? ' <span style="font-size:11px; color:#948B72;">(historique)</span>' : ' <span style="font-size:11px; color:#948B72;">(champ actuel)</span>'}</div></div>
           </div>
-          ${missingMontant ? `<div class="gen-note" style="color:#B0452E;">Aucun montant de taxe foncière connu pour cette année (onglet Taxe foncière) — impossible de générer le document.</div>` : ''}
-          ${missingEmail ? `<div class="gen-note" style="color:#B0452E;">Aucun email locataire renseigné (onglet Locataire) — impossible de générer le brouillon.</div>` : ''}
+          
+          
           ${!sci.email_envoi ? `<div class="gen-note">Aucun email d'envoi personnalisé pour cette SCI — le brouillon partira de votre adresse Gmail principale.</div>` : ''}
           <button id="gen-submit-btn" class="sans" ${disabled?'disabled':''} style="margin-top:6px; border:none; background:#1C2333; color:#FBF7EE; font-size:13px; padding:10px 18px; cursor:${disabled?'not-allowed':'pointer'}; border-radius:8px; opacity:${disabled?'0.5':'1'};">${genBusy ? 'Génération en cours…' : 'Générer le document et le brouillon Gmail'}</button>
+          ${manqueHtml([ ...(missingEmail?[mEmail]:[]), ...(missingMontant?[{label:'le montant de la taxe foncière '+genYear, tab:'echeances', sel:'.tf-hist-montant[data-index="'+tfIdx+'"]', fallback:'#tf-add-year-btn'}]:[]) ])}
           ${genMessage ? `<div class="gen-note">${esc(genMessage)}</div>` : ''}
           ${genDraftUrl ? `<div class="gen-note"><a href="${esc(genDraftUrl)}" target="_blank" style="color:#1C2333; font-weight:600;">Ouvrir le brouillon Gmail →</a></div>` : ''}
           ${historyHtml}
@@ -2368,10 +2392,11 @@ html, body {
             <div class="id-field"><div class="id-label">Charges réelles</div><div class="id-value">${chargesReelles ? formatMoney(chargesReelles) : '—'} <span style="font-size:11px; color:#948B72;">(onglet Copro)</span></div></div>
             <div class="id-field"><div class="id-label">${solde >= 0 ? 'Solde à réclamer au locataire' : 'Solde en faveur du locataire'}</div><div class="id-value"><span style="color:${solde>=0?'#D2543B':'#2E6B48'};">${formatMoney(Math.abs(solde))}</span></div></div>
           </div>
-          ${missingReelles ? `<div class="gen-note" style="color:#B0452E;">Aucun montant de charges réelles connu (onglet Copro, champ "Charges de copro (trimestre)") — impossible de générer le document.</div>` : ''}
-          ${missingEmail ? `<div class="gen-note" style="color:#B0452E;">Aucun email locataire renseigné (onglet Locataire) — impossible de générer le brouillon.</div>` : ''}
+          
+          
           ${!sci.email_envoi ? `<div class="gen-note">Aucun email d'envoi personnalisé pour cette SCI — le brouillon partira de votre adresse Gmail principale.</div>` : ''}
           <button id="gen-submit-btn" class="sans" ${disabled?'disabled':''} style="margin-top:6px; border:none; background:#1C2333; color:#FBF7EE; font-size:13px; padding:10px 18px; cursor:${disabled?'not-allowed':'pointer'}; border-radius:8px; opacity:${disabled?'0.5':'1'};">${genBusy ? 'Génération en cours…' : 'Générer le document et le brouillon Gmail'}</button>
+          ${manqueHtml([ ...(missingEmail?[mEmail]:[]), ...(missingReelles?[{label:'les charges de copro (trimestre)', tab:'copro', sel:'[data-f="charges_copro_trim"]'}]:[]) ])}
           ${genMessage ? `<div class="gen-note">${esc(genMessage)}</div>` : ''}
           ${genDraftUrl ? `<div class="gen-note"><a href="${esc(genDraftUrl)}" target="_blank" style="color:#1C2333; font-weight:600;">Ouvrir le brouillon Gmail →</a></div>` : ''}
           ${historyHtml}
@@ -2414,9 +2439,10 @@ html, body {
           <div class="id-field"><div class="id-label">Total TTC</div><div class="id-value">${formatMoney(amounts.totalTTC)}</div></div>
         </div>
         ${warnPaiement ? `<div class="gen-note" style="color:#B0452E;">Attention : tous les mois de cette période ne sont pas marqués "Versé" dans le registre des loyers.</div>` : ''}
-        ${missingEmail ? `<div class="gen-note" style="color:#B0452E;">Aucun email locataire renseigné (onglet Locataire) — impossible de générer le brouillon.</div>` : ''}
+        
         ${!sci.email_envoi ? `<div class="gen-note">Aucun email d'envoi personnalisé pour cette SCI — le brouillon partira de votre adresse Gmail principale (configurable dans la fiche SCI).</div>` : ''}
         <button id="gen-submit-btn" class="sans" ${missingEmail?'disabled':''} style="margin-top:6px; border:none; background:#1C2333; color:#FBF7EE; font-size:13px; padding:10px 18px; cursor:${missingEmail?'not-allowed':'pointer'}; border-radius:8px; opacity:${missingEmail?'0.5':'1'};">${genBusy ? 'Génération en cours…' : 'Générer le document et le brouillon Gmail'}</button>
+          ${manqueHtml(missingEmail?[mEmail]:[])}
         ${genMessage ? `<div class="gen-note">${esc(genMessage)}</div>` : ''}
         ${genDraftUrl ? `<div class="gen-note"><a href="${esc(genDraftUrl)}" target="_blank" style="color:#1C2333; font-weight:600;">Ouvrir le brouillon Gmail →</a></div>` : ''}
         ${historyHtml}
@@ -2558,7 +2584,8 @@ html, body {
         <div>Supprimer ${what} efface définitivement sa fiche, ses documents et son historique. Cette action est irréversible.</div>
         <label for="dz-input" style="display:block; margin-top:10px;">Pour confirmer, tapez le nom : <b>${esc(name)}</b></label>
         <input id="dz-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(dzText)}" style="margin-top:6px; width:100%; max-width:360px; box-sizing:border-box; padding:8px 10px; border:1px solid #DCD2B8; border-radius:8px; font-size:14px;">
-        <div style="margin-top:10px;"><button id="dz-btn" type="button" ${matches ? '' : 'disabled'} style="border:1px solid #B0452E; background:${matches ? '#B0452E' : '#F3DDD6'}; color:${matches ? '#fff' : '#B79A92'}; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; cursor:${matches ? 'pointer' : 'not-allowed'};">Supprimer définitivement</button></div>`}
+        <div style="margin-top:10px;"><button id="dz-btn" type="button" ${matches ? '' : 'disabled'} style="border:1px solid #B0452E; background:${matches ? '#B0452E' : '#F3DDD6'}; color:${matches ? '#fff' : '#B79A92'}; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; cursor:${matches ? 'pointer' : 'not-allowed'};">Supprimer définitivement</button></div>
+        <div id="dz-manque" class="manque-note" style="${matches ? 'display:none;' : ''}">Il manque : <a href="#" id="dz-goto">le nom à taper dans le champ ci-dessus</a></div>`}
       </div>
     </details>`;
   }
@@ -2569,10 +2596,12 @@ html, body {
     const inp = document.getElementById('dz-input');
     const btn = document.getElementById('dz-btn');
     if (!inp || !btn) return;
+    const dg = document.getElementById('dz-goto'); if (dg) dg.addEventListener('click', ev => { ev.preventDefault(); inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); inp.focus({ preventScroll: true }); inp.classList.add('goto-flash'); setTimeout(() => inp.classList.remove('goto-flash'), 2200); });
     const name = dzName(kind, x);
     const refresh = () => {
       const m = dzNorm(inp.value) === dzNorm(name);
       btn.disabled = !m;
+      const dm = document.getElementById('dz-manque'); if (dm) dm.style.display = m ? 'none' : '';
       btn.style.background = m ? '#B0452E' : '#F3DDD6';
       btn.style.color = m ? '#fff' : '#B79A92';
       btn.style.cursor = m ? 'pointer' : 'not-allowed';
@@ -3165,6 +3194,11 @@ const menuToggle = document.getElementById('menu-toggle');
           render();
         });
       });
+
+      app.querySelectorAll('.goto-link').forEach(a => a.addEventListener('click', ev => {
+        ev.preventDefault();
+        gotoField(a.dataset.gotoTab, a.dataset.gotoSel, a.dataset.gotoFallback);
+      }));
 
       const tabEditToggle = document.getElementById('tab-edit-toggle');
       if (tabEditToggle) tabEditToggle.addEventListener('click', () => {
