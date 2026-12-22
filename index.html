@@ -2539,7 +2539,7 @@ html, body {
     `;
   }
 
-  // ---- Zone dangereuse : suppression d'un bien ou d'une SCI, avec confirmation par saisie du nom ----
+  // ---- Suppression d'un bien ou d'une SCI, avec confirmation par saisie du nom ----
   let dzKey = '', dzText = '', dzOpen = false;
   function dzName(kind, x){
     return kind === 'sci' ? String(x.nom || 'SCI sans nom').trim() : String(x.adresse || x.nom || 'Nouveau bien').trim();
@@ -2552,7 +2552,7 @@ html, body {
     const matches = !blockedMsg && dzNorm(dzText) === dzNorm(name);
     const what = kind === 'sci' ? 'cette SCI' : 'ce bien';
     return `<details id="danger-zone" ${dzOpen ? 'open' : ''} style="margin-top:28px; border:1px solid #E3B7AB; border-radius:10px; background:#FDF6F3; font-family:-apple-system,Helvetica,Arial,sans-serif;">
-      <summary style="cursor:pointer; padding:10px 14px; color:#8a3324; font-weight:600; font-size:13px;">Zone dangereuse</summary>
+      <summary style="cursor:pointer; padding:10px 14px; color:#8a3324; font-weight:600; font-size:13px;">Supprimer ${what}</summary>
       <div style="padding:2px 14px 14px; font-size:13px; line-height:1.5; color:#1C2333;">
         ${blockedMsg ? `<div style="color:#8a3324;">${esc(blockedMsg)}</div>` : `
         <div>Supprimer ${what} efface définitivement sa fiche, ses documents et son historique. Cette action est irréversible.</div>
