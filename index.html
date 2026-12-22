@@ -511,6 +511,22 @@ html, body {
     #sci-app .credit-month-row .cm2-label { flex: 1 1 100%; }
     #sci-app .foot { padding: 10px 16px; }
   }
+  /* Tableau d'amortissement : sous 1180 px de large, la ligne ne tient plus en colonnes avec des montants à 6 chiffres
+     (les titres « CRD » / « Statut » et « Mensualité » / « Capital » se chevauchaient). On passe en présentation par cartes. */
+  @media (max-width: 1180px) {
+    #sci-app .col-head.cc { display: none; }
+    #sci-app .credit-month-row { flex-wrap: wrap; }
+    #sci-app .credit-month-row .cm2-label { flex: 1 1 100%; }
+    #sci-app .credit-month-row .cm2-figure-label { display: block; }
+    #sci-app .credit-month-row .lf-statut, #sci-app .credit-month-row .lf-date { flex: 1 1 42%; }
+    #sci-app .credit-month-row .lf::before { content: attr(data-l); display: block; font-size: 9.5px; color: #948B72; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
+    #sci-app .credit-month-row .lf:has(input[style*="visibility: hidden"])::before { visibility: hidden; }
+  }
+  @media (min-width: 761px) and (max-width: 1180px) {
+    /* quatre montants sur une ligne, puis statut + date + ✕ sur la suivante */
+    #sci-app .credit-month-row .cm2-figure { flex: 1 1 21%; }
+    #sci-app .credit-month-row .lf-statut, #sci-app .credit-month-row .lf-date { flex: 1 1 36%; }
+  }
 </style>
 <script>
 (function(){
@@ -1882,8 +1898,12 @@ html, body {
     return `<div class="rest-box">
       <div class="rest-title">Restant à rembourser <span class="rest-date">au ${r.today.toLocaleDateString('fr-FR')}</span></div>
       <div class="rest-line">
+        <div class="rest-label">Capital restant dû à ce jour</div>
+        <div class="rest-main">${r.capital === null ? '—' : eur(r.capital)}</div>
+      </div>
+      <div class="rest-line rest-line2">
         <div class="rest-label">Total restant à payer, intérêts compris</div>
-        <div class="rest-main">${eur(r.total)}</div>
+        <div class="rest-sub">${eur(r.total)}</div>
         <div class="rest-note">dont ${eur(r.interets)} d'intérêts · ${r.nbRestantes} échéance${r.nbRestantes > 1 ? 's' : ''} à venir</div>
       </div>
       <div class="rest-note rest-foot">Calculé d'après le tableau d'amortissement : les échéances dont la date est passée sont comptées comme réglées.</div>
