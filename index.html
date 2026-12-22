@@ -254,10 +254,18 @@ html, body {
 #sci-app .overview-btn.active { background: #1C2333; color: #FBF7EE; border-color: #1C2333; }
 #sci-app .overview-btn:hover { transform: translateY(-1px); }
 #sci-app .sidebar-search-input {
-  display: block; width: calc(100% - 24px); margin: 0 12px 10px; padding: 9px 12px;
-  border-radius: 10px; border: 1px solid #DCD2B8; background: #FFFEFB;
-  font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 13px; color: #1C2333;
+  display: block; width: calc(100% - 24px); margin: 0 12px 8px; padding: 6px 10px 6px 30px; box-sizing: border-box;
+  border-radius: 8px; border: 1px solid #DCD2B8; font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 12.5px; color: #1C2333;
+  background: #FFFEFB url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23948B72' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 9px center / 14px 14px;
 }
+#sci-app .ov-ico { display: inline-flex; width: 16px; height: 16px; margin-right: 9px; vertical-align: -3px; }
+#sci-app .ov-ico svg { width: 100%; height: 100%; }
+#sci-app .idx-street { display: block; font-size: 13px; line-height: 1.3; }
+#sci-app .idx-empty { margin: 2px 10px 4px 24px; padding: 2px 12px; font: italic 11.5px -apple-system, sans-serif; color: #B0A68C; }
+#sci-app .add-menu { display: none; }
+#sci-app .add-menu.open { display: block; }
+#sci-app .add-menu .add-sci, #sci-app .add-menu .add-opt { margin: 4px 12px 0 24px; width: calc(100% - 36px); color: #1C2333; border-style: solid; background: #FFFEFB; }
+#sci-app .sidebar-legend { margin: 18px 12px 6px; padding-top: 10px; border-top: 1px solid #E5DCC4; }
 #sci-app .sci-group-head {
   display: flex; justify-content: space-between; align-items: center;
   margin: 6px 10px 2px; padding: 8px 12px; border-radius: 9px; cursor: pointer;
@@ -270,7 +278,7 @@ html, body {
 #sci-app .sci-group-name { font-size: 12px; font-weight: 700; letter-spacing: 0.4px; color: #6B5F3C; text-transform: uppercase; }
 #sci-app .sci-group-count { font-size: 11px; color: #948B72; }
 #sci-app .index-item {
-  display: flex; gap: 8px; align-items: center; margin: 3px 10px 3px 20px; padding: 9px 12px;
+  display: flex; gap: 8px; align-items: center; margin: 2px 10px 2px 24px; padding: 7px 12px;
   cursor: pointer; border-radius: 9px; font-family: -apple-system, Helvetica, Arial, sans-serif;
   transition: transform .12s ease, background .12s ease;
 }
@@ -530,7 +538,7 @@ html, body {
 #sci-app .loyer-month-row input[type=date] { flex: 0 0 140px; font-family: -apple-system, sans-serif; font-size: 12px; padding: 5px 7px; border: 1px solid #DCD2B8; background: #FFFEFB; border-radius: 6px; }
 #sci-app .loyer-month-row input[type=text] { flex: 0 0 100px; font-family: -apple-system, sans-serif; font-size: 12px; padding: 5px 7px; border: 1px solid #DCD2B8; background: #FFFEFB; border-radius: 6px; }
 
-  #sci-app .sidebar-legend { display: flex; flex-wrap: wrap; gap: 5px 12px; margin: 0 12px 12px; font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 10.5px; color: #948B72; }
+  #sci-app .sidebar-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; opacity: .8; font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 10.5px; color: #948B72; }
   #sci-app .sidebar-legend span { display: inline-flex; align-items: center; gap: 4px; }
   #sci-app .sidebar-legend .ldot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
   #sci-app .incomplete-tag { font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; color: #B08D57; text-transform: uppercase; letter-spacing: 0.3px; }
@@ -636,6 +644,7 @@ html, body {
   let inseeLookupResult = null;
   let inseeLookupError = '';
   let sidebarSearch = '';
+  let addMenuOpen = false;
   let mobileSidebarOpen = false;
   const unlockedLoyers = new Set(); // mois « Versé » déverrouillés par « Corriger » (le temps de la fiche ouverte)
   let renderedViewKey = null;
@@ -3231,8 +3240,45 @@ html, body {
     const alertSplit = allAlertsSplit(properties);
     const urgentCount = alertSplit.late.length + alertSplit.soon.length;
 
-    let indexHtml = `<div class="overview-btn ${viewMode==='overview'?'active':''}" id="go-overview">Vue d'ensemble</div>`;
-    indexHtml += `<input id="sidebar-search" type="text" class="sidebar-search-input" placeholder="Rechercher un bien..." value="${esc(sidebarSearch)}">`;
+    const ICON_OV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>';
+    let indexHtml = `<div class="overview-btn ${viewMode==='overview'?'active':''}" id="go-overview"><span class="ov-ico">${ICON_OV}</span>Vue d'ensemble</div>`;
+    indexHtml += `<input id="sidebar-search" type="text" class="sidebar-search-input" placeholder="Rechercher un bien…" aria-label="Rechercher un bien" value="${esc(sidebarSearch)}">`;
+    const searchActive = sidebarSearch.trim().length > 0;
+    const searchLower = sidebarSearch.trim().toLowerCase();
+    scis.forEach(s => {
+      const allItems = properties.filter(pr => pr.sci_id === s.id);
+      const items = searchActive ? allItems.filter(pr => propLabel(pr).toLowerCase().includes(searchLower)) : allItems;
+      if (searchActive && items.length === 0) return;
+      indexHtml += `
+        <div class="sci-group-head ${viewMode==='sci' && s.id===selectedSciId?'active':''}" data-sci-id="${s.id}">
+          <span class="sci-group-name">${esc(s.nom)}</span>
+          <span class="sci-group-count">${items.length}</span>
+        </div>
+      `;
+      if (!items.length) indexHtml += `<div class="idx-empty">Aucun bien</div>`;
+      items.forEach(prop => {
+        const noEmail = !prop.locataire_email;
+        const incomplete = propFacts(prop).missing.length > 0;
+        const tagsHtml = [
+          noEmail ? '<span title="Email locataire manquant" style="color:#B0452E;">✉︎!</span>' : '',
+          incomplete ? `<span class="incomplete-tag" title="${esc(propFacts(prop).missing.map(m => m.label).join(' ; '))}">À compléter</span>` : ''
+        ].filter(Boolean).join(' ');
+        const street = fmtCaps(prop.adresse) || 'Nouveau bien';
+        const cityLine = [prop.code_postal, fmtCaps(prop.ville)].filter(Boolean).join(' ');
+        const small = [esc(cityLine), tagsHtml].filter(Boolean).join(' · ');
+        indexHtml += `
+          <div class="index-item ${viewMode==='detail' && prop.id===selectedId?'active':''}" data-id="${prop.id}">
+            <span class="index-label"><span class="idx-street">${esc(street)}</span>${small ? `<span class="index-city">${small}</span>` : ''}</span>
+            <span class="index-status ${statusDot(computePaymentStatus(prop).key)}" title="${esc(statusLabel(computePaymentStatus(prop).key))}"></span>
+          </div>
+        `;
+      });
+    });
+    indexHtml += `<button type="button" class="add-item" id="add-toggle" aria-expanded="${addMenuOpen ? 'true' : 'false'}">+ Ajouter</button>
+      <div class="add-menu ${addMenuOpen ? 'open' : ''}">
+        <button type="button" class="add-sci" id="add-sci">Une SCI</button>
+        ${scis.length ? '<button type="button" class="add-item add-opt" id="add-prop">Un bien</button>' : ''}
+      </div>`;
     indexHtml += `
     <div class="sidebar-legend">
     <span><span class="ldot status-ok"></span>À jour</span>
@@ -3241,38 +3287,6 @@ html, body {
     <span><span class="ldot status-unknown"></span>Non renseigné</span>
     </div>
     `;
-    const searchActive = sidebarSearch.trim().length > 0;
-    const searchLower = sidebarSearch.trim().toLowerCase();
-    scis.forEach(s => {
-      const allItems = properties.filter(pr => pr.sci_id === s.id);
-      const items = searchActive ? allItems.filter(pr => propLabel(pr).toLowerCase().includes(searchLower)) : allItems;
-      if (searchActive && items.length === 0) return;
-      const expanded = searchActive || (viewMode==='sci' && selectedSciId===s.id) || (viewMode==='detail' && p && p.sci_id===s.id);
-      indexHtml += `
-        <div class="sci-group-head ${viewMode==='sci' && s.id===selectedSciId?'active':''}" data-sci-id="${s.id}">
-          <span class="sci-group-name">${esc(s.nom)}</span>
-          <span class="sci-group-count">${items.length}</span>
-        </div>
-      `;
-      if (expanded) {
-        items.forEach(prop => {
-          const noEmail = !prop.locataire_email;
-          const incomplete = propFacts(prop).missing.length > 0;
-          const tagsHtml = [
-            noEmail ? '<span title="Email locataire manquant" style="color:#B0452E; font-size:11px;">✉︎!</span>' : '',
-            incomplete ? `<span class="incomplete-tag" title="${esc(propFacts(prop).missing.map(m => m.label).join(' ; '))}">À compléter</span>` : ''
-            ].filter(Boolean).join(' ');
-          indexHtml += `
-            <div class="index-item ${viewMode==='detail' && prop.id===selectedId?'active':''}" data-id="${prop.id}">
-                                          <span class="index-label">${esc(propLabel(prop))}${tagsHtml ? `<br>${tagsHtml}` : ''}</span>
-              <span class="index-status ${statusDot(computePaymentStatus(prop).key)}"></span>
-                                  </div>
-          `;
-        });
-      }
-    });
-    indexHtml += `<button class="add-sci" id="add-sci">+ Ajouter une SCI</button>`;
-    if (scis.length) indexHtml += `<button class="add-item" id="add-prop">+ Ajouter un bien</button>`;
 
     let detailHtml = '';
     if (viewMode === 'overview') {
@@ -3558,8 +3572,11 @@ const menuToggle = document.getElementById('menu-toggle');
       el.addEventListener('click', () => { openTab = (openTab === el.dataset.tab) ? null : el.dataset.tab; tabEditMode = false; expandedLoyerYear = null; expandedCreditYear = null; docAnalysisResult = null; docAnalysisError = ''; docUploadError = ''; inseeLookupResult = null; inseeLookupError = ''; render(); });
     });
 
+    const addToggle = document.getElementById('add-toggle');
+    if (addToggle) addToggle.addEventListener('click', () => { addMenuOpen = !addMenuOpen; render(); });
     const addSciBtn = document.getElementById('add-sci');
     if (addSciBtn) addSciBtn.addEventListener('click', async () => {
+      addMenuOpen = false; render();
       const nom = await uiPrompt({ title: 'Nouvelle SCI', label: 'Nom de la nouvelle SCI', confirmLabel: 'Créer', validate: v => v.trim() ? '' : 'Saisissez un nom.' });
       if (!nom) return;
       const ns = { id: uid('sci'), nom: nom, siren:'', adresse_siege:'', gerant:'', date_creation:'', associes: '', notes: '', email_envoi: '', email_cc: '' };
@@ -3571,6 +3588,7 @@ const menuToggle = document.getElementById('menu-toggle');
 
     const addPropBtn = document.getElementById('add-prop');
     if (addPropBtn) addPropBtn.addEventListener('click', () => {
+      addMenuOpen = false;
       let targetSci = scis[0].id;
       if (viewMode === 'sci' && selectedSciId) targetSci = selectedSciId;
       else if (viewMode === 'detail' && p) targetSci = p.sci_id;
