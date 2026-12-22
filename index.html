@@ -300,8 +300,17 @@ html, body {
 }
 #sci-app .row textarea { min-height: 50px; resize: vertical; }
 #sci-app .doc-row { display: flex; gap: 8px; margin-bottom: 6px; }
-#sci-app .doc-row input:first-child { flex: 0 0 140px; }
-#sci-app .doc-row input:last-child { flex: 1; }
+#sci-app .doc-row .doc-name { flex: 0 0 140px; }
+#sci-app .doc-row .doc-name input { width: 100%; box-sizing: border-box; }
+#sci-app .doc-row .doc-file { flex: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+#sci-app .col-head.doc-head { gap: 8px; margin-top: 6px; padding-left: 0; padding-right: 0; }
+#sci-app .doc-head .ch-docname { flex: 0 0 140px; }
+#sci-app .doc-head .ch-docfile { flex: 1; }
+#sci-app .doc-row, #sci-app .doc-head { align-items: center; }
+#sci-app .copro-head { display: grid; grid-template-columns: 58px minmax(0,1fr) 90px 96px 30px; gap: 8px; padding: 4px 10px 6px; font-family: -apple-system, sans-serif; font-size: 9.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #948B72; border-bottom: 1px solid #DCD2B8; }
+#sci-app .copro-head span:nth-child(3) { text-align: right; }
+#sci-app .sfw { display: block; }
+#sci-app .copro-head .hd-s { display: none; }
 #sci-app .doc-row button, #sci-app .month-row button {
   border: 1px solid #DCD2B8; background: #FFFEFB; color: #D2543B; font-family: -apple-system, sans-serif;
   font-size: 12px; cursor: pointer; padding: 5px 9px; border-radius: 7px;
@@ -445,8 +454,16 @@ html, body {
     #sci-app .id-field { flex-wrap: wrap; }
     #sci-app .id-value { text-align: left; }
     #sci-app .doc-row { flex-wrap: wrap; }
-    #sci-app .doc-row input:first-child { flex: 1 1 100%; }
-    #sci-app .doc-row input:last-child { flex: 1 1 100%; }
+    #sci-app .doc-row .doc-name { flex: 1 1 100%; }
+    #sci-app .doc-row .doc-file { flex: 1 1 0; }
+    #sci-app .doc-head { display: none; }
+    #sci-app .copro-head .hd-l { display: none; }
+    #sci-app .copro-head .hd-s { display: inline; }
+    #sci-app .cf-line, #sci-app .copro-head { grid-template-columns: 46px minmax(0,1fr) 72px 80px 24px !important; gap: 6px !important; }
+    #sci-app .doc-row .lf::before { flex: 0 0 100%; }
+    #sci-app .surf-head { display: none !important; }
+    #sci-app .sfw { flex: 1 1 42% !important; }
+    #sci-app .sfw::before { content: attr(data-l); display: block; font-size: 9.5px; color: #948B72; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
     #sci-app .gen-row { flex-wrap: wrap; }
     #sci-app .month-row, #sci-app .loyer-month-row, #sci-app .credit-month-row { flex-wrap: wrap; }
     #sci-app .col-head { display: none; }
@@ -1388,7 +1405,7 @@ html, body {
       const isOpen = coproOpenRow === f.id;
       const inpStyle = 'border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 8px; border-radius:6px; font-size:13px; min-width:0;';
       const line = `
-      <div class="cf-line" data-id="${esc(f.id)}" style="display:grid; grid-template-columns:44px 1fr auto 96px 24px; gap:8px; align-items:center; padding:9px 10px; border-bottom:1px solid #E6DDC6; cursor:pointer; font-size:13.5px; ${isOpen ? 'background:#F7F2E3;' : ''}">
+      <div class="cf-line" data-id="${esc(f.id)}" style="display:grid; grid-template-columns:58px minmax(0,1fr) 90px 96px 30px; gap:8px; align-items:center; padding:9px 10px; border-bottom:1px solid #E6DDC6; cursor:pointer; font-size:13.5px; ${isOpen ? 'background:#F7F2E3;' : ''}">
         <span class="sans" style="color:#8A8472; font-size:12px;" title="Échéance">${dShort}</span>
         <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(f.type || 'Autre')}${f.note ? ` <span class="sans" style="color:#8A8472; font-size:12px;">· ${esc(f.note)}</span>` : ''}</span>
         <b style="text-align:right;">${f.montant ? formatMoney(f.montant) : '—'}</b>
@@ -1399,13 +1416,13 @@ html, body {
       return line + `
       <div style="background:#F7F2E3; padding:12px; border-bottom:1px solid #E6DDC6;">
         <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-          <select class="cf-type" data-id="${esc(f.id)}" style="${inpStyle} flex:2; min-width:170px;">${COPRO_TYPES.map(t => `<option ${f.type===t?'selected':''}>${esc(t)}</option>`).join('')}${(COPRO_TYPES.includes(f.type) || !f.type) ? '' : `<option selected>${esc(f.type)}</option>`}</select>
-          <input class="cf-montant" data-id="${esc(f.id)}" value="${esc(f.montant||'')}" placeholder="Montant €" style="${inpStyle} width:100px;">
+          <label class="sans" style="flex:2; min-width:170px; display:flex; flex-direction:column; gap:2px; font-size:11px; color:#8A8472;">Type<select class="cf-type" data-id="${esc(f.id)}" style="${inpStyle} width:100%;">${COPRO_TYPES.map(t => `<option ${f.type===t?'selected':''}>${esc(t)}</option>`).join('')}${(COPRO_TYPES.includes(f.type) || !f.type) ? '' : `<option selected>${esc(f.type)}</option>`}</select></label>
+          <label class="sans" style="display:flex; flex-direction:column; gap:2px; font-size:11px; color:#8A8472;">Montant (€)<input class="cf-montant" data-id="${esc(f.id)}" value="${esc(f.montant||'')}" placeholder="Montant €" style="${inpStyle} width:100px;"></label>
           <label class="sans" style="font-size:11px; color:#8A8472;">Date <input class="cf-date" data-id="${esc(f.id)}" type="date" value="${esc(f.date||'')}" style="${inpStyle}"></label>
           <label class="sans" style="font-size:11px; color:#8A8472;">Échéance <input class="cf-echeance" data-id="${esc(f.id)}" type="date" value="${esc(f.echeance||'')}" style="${inpStyle}"></label>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px;">
-          <input class="cf-note" data-id="${esc(f.id)}" value="${esc(f.note||'')}" placeholder="Note (ex. période, objet)" style="${inpStyle} flex:1; min-width:160px;">
+          <label class="sans" style="flex:1; min-width:160px; display:flex; flex-direction:column; gap:2px; font-size:11px; color:#8A8472;">Note<input class="cf-note" data-id="${esc(f.id)}" value="${esc(f.note||'')}" placeholder="Note (ex. période, objet)" style="${inpStyle} width:100%; box-sizing:border-box;"></label>
           ${f.lien ? '' : `<label class="sans" style="font-size:12px; color:#1C2333; cursor:pointer; border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 10px; border-radius:6px;">+ Ajouter le PDF<input type="file" class="cf-upload" data-id="${esc(f.id)}" accept="application/pdf,image/*" style="display:none;"></label>`}
           <button class="cf-del sans" data-id="${esc(f.id)}" style="border:1px solid #DCD2B8; background:#FFFEFB; color:#B0452E; font-size:12px; padding:6px 10px; cursor:pointer; border-radius:6px;">Supprimer</button>
         </div>
@@ -1435,7 +1452,7 @@ html, body {
           <span class="sans" style="font-size:12px; color:${nbDu ? '#C9711F' : '#8A8472'}; font-weight:${nbDu ? 600 : 400};">${nbDu ? 'À payer ' + formatMoney(du) + ' (' + nbDu + ')' : 'Tout payé'}</span>
           <span class="sans" style="font-size:12px; color:#8A8472; margin-left:auto;">Total ${formatMoney(paye + du)}</span>
         </div>
-        ${open ? (items.length ? items.map(rowHtml).join('') : `<div class="gen-note" style="margin:0 0 6px; padding-left:10px;">Aucune facture pour ${esc(y)}.</div>`) + (y !== 'Sans date' ? `<button class="cf-addyear-line sans" data-year="${esc(y)}" style="margin:6px 0 0 10px; border:1px solid #DCD2B8; background:#FFFEFB; font-size:12px; padding:6px 12px; border-radius:6px; cursor:pointer;">+ Ajouter une ligne en ${esc(y)}</button>` : '') : ''}
+        ${open ? (items.length ? '<div class="copro-head" aria-hidden="true"><span><span class="hd-l">Échéance</span><span class="hd-s">Éch.</span></span><span>Type</span><span>Montant</span><span>Statut</span><span>Doc.</span></div>' + items.map(rowHtml).join('') : `<div class="gen-note" style="margin:0 0 6px; padding-left:10px;">Aucune facture pour ${esc(y)}.</div>`) + (y !== 'Sans date' ? `<button class="cf-addyear-line sans" data-year="${esc(y)}" style="margin:6px 0 0 10px; border:1px solid #DCD2B8; background:#FFFEFB; font-size:12px; padding:6px 12px; border-radius:6px; cursor:pointer;">+ Ajouter une ligne en ${esc(y)}</button>` : '') : ''}
       </div>`;
     }).join('');
     return bar + groups;
@@ -2088,12 +2105,12 @@ html, body {
       if (tabEditMode) {
         const rowsHtml = (p.surfaces || []).map((r,i) => `
           <div class="surf-row" data-surf="${i}" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:7px; align-items:center;">
-            <input type="text" class="surf-niveau sans" list="niveau-list-surface" placeholder="ex. RDC" value="${esc(r.niveau)}" style="flex:1 1 150px; font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;">
-            <input type="text" class="surf-m2 sans" inputmode="decimal" placeholder="m²" value="${esc(r.m2)}" style="flex:0 0 90px; font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;">
-            <input type="text" class="surf-coef sans" inputmode="decimal" placeholder="100" value="${(r.coef===undefined||r.coef===null)?'':esc(r.coef)}" style="flex:0 0 70px; font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;">
+            <span class="sfw" data-l="Niveau" style="flex:1 1 150px;"><input type="text" class="surf-niveau sans" list="niveau-list-surface" placeholder="ex. RDC" value="${esc(r.niveau)}" style="width:100%; box-sizing:border-box;  font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;"></span>
+            <span class="sfw" data-l="m²" style="flex:0 0 90px;"><input type="text" class="surf-m2 sans" inputmode="decimal" placeholder="m²" value="${esc(r.m2)}" style="width:100%; box-sizing:border-box;  font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;"></span>
+            <span class="sfw" data-l="Coef. %" style="flex:0 0 70px;"><input type="text" class="surf-coef sans" inputmode="decimal" placeholder="100" value="${(r.coef===undefined||r.coef===null)?'':esc(r.coef)}" style="width:100%; box-sizing:border-box;  font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;"></span>
             <span class="sans" style="font-size:11px; color:#948B72; flex:0 0 12px;">%</span>
-            <input type="text" class="surf-lot sans" placeholder="N° lot" value="${esc(r.lot)}" style="flex:0 0 80px; font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;">
-            <input type="text" class="surf-tantiemes sans" placeholder="Tantièmes (ex. 125/10000e)" value="${esc(r.tantiemes)}" style="flex:0 0 150px; font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;">
+            <span class="sfw" data-l="N° lot" style="flex:0 0 80px;"><input type="text" class="surf-lot sans" placeholder="N° lot" value="${esc(r.lot)}" style="width:100%; box-sizing:border-box;  font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;"></span>
+            <span class="sfw" data-l="Tantièmes" style="flex:0 0 150px;"><input type="text" class="surf-tantiemes sans" placeholder="Tantièmes (ex. 125/10000e)" value="${esc(r.tantiemes)}" style="width:100%; box-sizing:border-box;  font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;"></span>
             <button class="surf-del sans" data-index="${i}" title="Supprimer ce niveau" style="border:1px solid #DCD2B8; background:#FFFEFB; color:#B0452E; font-size:12px; cursor:pointer; padding:6px 9px; border-radius:7px; flex:0 0 auto;">✕</button>
           </div>
         `).join('');
@@ -2102,7 +2119,7 @@ html, body {
             <option value="RDC"><option value="Sous-sol"><option value="Étage"><option value="1er étage">
             <option value="Mezzanine"><option value="Cave"><option value="Réserve"><option value="Terrasse">
           </datalist>
-          <div class="sans" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px; font-size:10.5px; color:#948B72; text-transform:uppercase; letter-spacing:.3px;">
+          <div class="sans surf-head" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px; font-size:10.5px; color:#948B72; text-transform:uppercase; letter-spacing:.3px;">
             <div style="flex:1 1 150px;">Niveau</div><div style="flex:0 0 90px;">m²</div><div style="flex:0 0 70px;">Coef. %</div><div style="flex:0 0 12px;"></div><div style="flex:0 0 80px;">N° lot</div><div style="flex:0 0 150px;">Tantièmes</div><div style="flex:0 0 35px;"></div>
           </div>
           <div id="surf-rows">${rowsHtml}</div>
@@ -2221,12 +2238,13 @@ html, body {
                </label>`;
           return `
           <div class="doc-row" data-doc="${i}">
-            <input type="text" class="doc-label" value="${esc(d.label)}" placeholder="Nom du document" list="doc-type-list">
-            ${linkOrUpload}
+            <span class="lf doc-name" data-l="Nom du document"><input type="text" class="doc-label" value="${esc(d.label)}" placeholder="Nom du document" list="doc-type-list"></span>
+            <span class="lf doc-file" data-l="Fichier">${linkOrUpload}</span>
             <button class="doc-del" title="Supprimer">✕</button>
           </div>
         `;}).join('');
         return lireDocBlock + tabHeader() + `
+          <div class="col-head doc-head" aria-hidden="true"><span class="ch-docname">Nom du document</span><span class="ch-docfile">Fichier</span></div>
           <div id="docs-list">${docsHtml}</div>
           <button id="add-doc" style="margin-top:6px; font-family:-apple-system,sans-serif; font-size:12px; border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 12px; cursor:pointer; border-radius:7px;">+ Ajouter un document</button>
           <div class="gen-note">Uploadez un fichier par ligne — il est envoyé sur votre Google Drive et le lien est enregistré automatiquement.</div>
