@@ -339,6 +339,26 @@ html, body {
 #sci-app .loyer-month-row.row-impaye { background: #FBDFDA; border-radius: 6px; padding-left: 8px; padding-right: 8px; }
 #sci-app .loyer-month-row.row-attente-paiement { background: #FBF7EE; }
 #sci-app .lm-tag-red { color: #B0452E; font-weight: 600; font-style: normal; }
+/* En-têtes de colonnes (registre des loyers et tableau d'amortissement) */
+#sci-app .col-head { display: flex; align-items: flex-end; gap: 8px 10px; padding: 4px 12px 6px; font-family: -apple-system, sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #948B72; border-bottom: 1px solid #DCD2B8; }
+#sci-app .loyer-month-row { padding-left: 8px; padding-right: 8px; }
+#sci-app .lf { display: block; }
+#sci-app .lf select, #sci-app .lf input { width: 100%; box-sizing: border-box; }
+#sci-app .lm-total { flex: 0 0 170px; }
+#sci-app .loyer-month-row .lm-label { flex: 1 1 100px; }
+#sci-app .lm-del, #sci-app .cm2-del, #sci-app .col-spacer { flex: 0 0 28px; }
+#sci-app .loyer-month-row .lm-del { order: 4; }
+#sci-app .loyer-month-row .lm-montant-paye { order: 5; flex: 1 1 100%; }
+#sci-app .lf-statut, #sci-app .ch-statut { flex: 0 0 120px; }
+#sci-app .lf-date, #sci-app .ch-date { flex: 0 0 130px; }
+#sci-app .lf-montant, #sci-app .lf-charges, #sci-app .ch-montant, #sci-app .ch-charges { flex: 0 0 100px; }
+#sci-app .ch-total { flex: 0 0 170px; text-align: right; }
+#sci-app .ch-label { flex: 1 1 100px; }
+#sci-app .credit-month-row .cm2-figure-label { display: none; }
+#sci-app .credit-month-row .lf-statut, #sci-app .col-head.cc .ch-statut { flex: 0 0 110px; }
+#sci-app .credit-month-row .lf-date, #sci-app .col-head.cc .ch-date { flex: 0 0 130px; }
+#sci-app .col-head.cc .ch-label { flex: 0 0 130px; }
+#sci-app .col-head.cc .ch-fig { flex: 1 1 90px; }
 
 #sci-app .credit-month-row {
   display: flex; align-items: center; gap: 10px; padding: 8px 8px; margin-bottom: 4px;
@@ -392,6 +412,13 @@ html, body {
     #sci-app .doc-row input:last-child { flex: 1 1 100%; }
     #sci-app .gen-row { flex-wrap: wrap; }
     #sci-app .month-row, #sci-app .loyer-month-row, #sci-app .credit-month-row { flex-wrap: wrap; }
+    #sci-app .col-head { display: none; }
+    #sci-app .lf-statut, #sci-app .lf-date, #sci-app .lf-montant, #sci-app .lf-charges, #sci-app .credit-month-row .lf-statut, #sci-app .credit-month-row .lf-date { flex: 1 1 42%; }
+    #sci-app .lf::before, #sci-app .lm-total::before { content: attr(data-l); display: block; font-size: 9.5px; color: #948B72; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
+    #sci-app .lf:has(input[style*="visibility: hidden"])::before { visibility: hidden; }
+    #sci-app .lm-total { flex: 1 1 100%; text-align: left; white-space: normal; }
+    #sci-app .credit-month-row .cm2-figure-label { display: block; }
+    #sci-app .credit-month-row .cm2-label { flex: 1 1 100%; }
     #sci-app .foot { padding: 10px 16px; }
   }
 </style>
@@ -1702,11 +1729,11 @@ html, body {
               <span class="cm2-figure"><span class="cm2-figure-label">Capital</span>${formatMoney(entry.capital)}</span>
               <span class="cm2-figure"><span class="cm2-figure-label">Intérêts</span>${formatMoney(entry.interets)}</span>
               <span class="cm2-figure"><span class="cm2-figure-label">CRD</span>${formatMoney(entry.crd)}</span>
-              <select class="cm2-statut">
+              <span class="lf lf-statut" data-l="Statut"><select class="cm2-statut">
                 <option value="impaye" ${entry.statut==='impaye'?'selected':''}>Non payé</option>
                 <option value="verse" ${entry.statut==='verse'?'selected':''}>Payé</option>
-              </select>
-              <input type="date" class="cm2-date" value="${esc(entry.date)}" style="${entry.statut!=='verse'?'visibility:hidden;':''}">
+              </select></span>
+              <span class="lf lf-date" data-l="Date de paiement"><input type="date" class="cm2-date" value="${esc(entry.date)}" style="${entry.statut!=='verse'?'visibility:hidden;':''}"></span>
               <button class="cm2-del" data-year="${y}" data-month="${mm}" title="Supprimer ce mois">✕</button>
             </div>
           `;
@@ -1717,7 +1744,7 @@ html, body {
           <span>${y}</span>
           <span class="loyer-year-count">${nbPaye}/${monthKeys.length} payées</span>
         </div>
-        ${expanded ? `<div class="loyer-months">${monthsHtml}</div>` : ''}
+        ${expanded ? `<div class="col-head cc" aria-hidden="true"><span class="ch-label">Mois</span><span class="ch-fig">Mensualité</span><span class="ch-fig">Capital</span><span class="ch-fig">Intérêts</span><span class="ch-fig">CRD</span><span class="ch-statut">Statut</span><span class="ch-date">Date de paiement</span><span class="col-spacer"></span></div><div class="loyer-months">${monthsHtml}</div>` : ''}
       `;
     }).join('');
     return `
@@ -1764,15 +1791,15 @@ html, body {
           return `
             <div class="loyer-month-row row-${status}" data-year="${y}" data-month="${mm}">
               <span class="lm-label">${name} ${y}${tag}</span>
-              <select class="lm-statut">
+              <span class="lf lf-statut" data-l="Statut"><select class="lm-statut">
                 <option value="impaye" ${entry.statut==='impaye'?'selected':''}>Non versé</option>
                 <option value="partiel" ${entry.statut==='partiel'?'selected':''}>Partiellement versé</option>
                 <option value="verse" ${entry.statut==='verse'?'selected':''}>Versé</option>
-              </select>
-              <input type="date" class="lm-date" value="${esc(entry.date)}" style="${entry.statut==='impaye'?'visibility:hidden;':''}">
-              <input type="text" class="lm-montant" value="${esc(entry.montant)}" placeholder="${defaultMontant?formatMoney(defaultMontant):'Loyer HT'}">
-              <input type="text" class="lm-charges" value="${esc(entry.charges)}" placeholder="${defaultCharges?formatMoney(defaultCharges):'Charges'}">
-              <span class="lm-total">TVA ${formatMoney(amounts.tva)} · TTC ${formatMoney(amounts.totalTTC)}</span>
+              </select></span>
+              <span class="lf lf-date" data-l="Date de versement"><input type="date" class="lm-date" value="${esc(entry.date)}" style="${entry.statut==='impaye'?'visibility:hidden;':''}"></span>
+              <span class="lf lf-montant" data-l="Loyer HT"><input type="text" class="lm-montant" value="${esc(entry.montant)}" placeholder="${defaultMontant?formatMoney(defaultMontant):'Loyer HT'}"></span>
+              <span class="lf lf-charges" data-l="Charges"><input type="text" class="lm-charges" value="${esc(entry.charges)}" placeholder="${defaultCharges?formatMoney(defaultCharges):'Charges'}"></span>
+              <span class="lm-total" data-l="TVA et total TTC">TVA ${formatMoney(amounts.tva)} · TTC ${formatMoney(amounts.totalTTC)}</span>
               <input type="text" class="lm-montant-paye" value="${esc(entry.montant_paye)}" placeholder="Montant versé (total)" style="${entry.statut!=='partiel'?'display:none;':''}">
               <button class="lm-del" data-year="${y}" data-month="${mm}" title="Supprimer ce mois">✕</button>
             </div>
@@ -1784,7 +1811,7 @@ html, body {
           <span>${y}</span>
           <span class="loyer-year-count">${nbVerse}/${monthKeys.length} versés</span>
         </div>
-        ${expanded ? `<div class="loyer-months">${monthsHtml}</div>` : ''}
+        ${expanded ? `<div class="col-head" aria-hidden="true"><span class="ch-label">Mois</span><span class="ch-statut">Statut</span><span class="ch-date">Date de versement</span><span class="ch-montant">Loyer HT</span><span class="ch-charges">Charges</span><span class="ch-total">TVA et total TTC</span><span class="col-spacer"></span></div><div class="loyer-months">${monthsHtml}</div>` : ''}
       `;
     }).join('');
     if (loyerRegistreHealed) scheduleSave();
