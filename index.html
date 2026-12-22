@@ -28,6 +28,29 @@
     <div id="google-gate-error" style="color:#D2543B; font-size:12px; margin-top:14px; display:none;">Ce compte Google n'est pas autorisé à accéder à ce registre.</div>
 </div>
 <style>
+.ui-overlay { position:fixed; inset:0; z-index:100000; background:rgba(28,35,51,.45); display:flex; align-items:center; justify-content:center; padding:16px; overflow:auto; font-family:-apple-system,Helvetica,Arial,sans-serif; }
+.ui-dialog { background:#FFFEFB; border:1px solid #DCD2B8; border-top:3px solid #B08D57; border-radius:14px; box-shadow:0 18px 50px rgba(28,35,51,.28); width:100%; max-width:440px; max-height:calc(100vh - 32px); overflow:auto; padding:20px 22px 18px; color:#1C2333; }
+.ui-title { font-family:'Fraunces',Georgia,serif; font-size:19px; line-height:1.3; margin-bottom:8px; }
+.ui-msg { font-size:13.5px; line-height:1.55; color:#444B5C; white-space:pre-line; margin-bottom:6px; }
+.ui-label { display:block; font-size:12px; color:#948B72; margin:6px 0 4px; }
+.ui-input { width:100%; box-sizing:border-box; font:inherit; font-size:15px; padding:9px 11px; border:1px solid #DCD2B8; border-radius:9px; background:#fff; color:#1C2333; }
+.ui-input:focus { outline:2px solid #B08D57; outline-offset:1px; }
+.ui-err { min-height:18px; font-size:12.5px; color:#A23B2A; margin-top:5px; }
+.ui-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:14px; }
+.ui-btn { font:inherit; font-size:14px; padding:9px 16px; border-radius:9px; border:1px solid #DCD2B8; background:#FBF7EE; color:#1C2333; cursor:pointer; min-height:40px; }
+.ui-btn:hover { background:#F3ECDB; }
+.ui-btn-main { background:#1C2333; border-color:#1C2333; color:#fff; font-weight:600; }
+.ui-btn-main:hover { background:#2B3550; }
+.ui-btn-main.ui-danger { background:#A23B2A; border-color:#A23B2A; }
+.ui-btn-main.ui-danger:hover { background:#8A3022; }
+.ui-btn:focus-visible { outline:2px solid #B08D57; outline-offset:2px; }
+#ui-toasts { position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:100001; display:flex; flex-direction:column; gap:8px; align-items:center; width:calc(100vw - 24px); max-width:460px; pointer-events:none; font-family:-apple-system,Helvetica,Arial,sans-serif; }
+.ui-toast { pointer-events:auto; cursor:pointer; background:#1C2333; color:#fff; font-size:13.5px; line-height:1.45; padding:10px 16px; border-radius:10px; box-shadow:0 8px 24px rgba(28,35,51,.25); border-left:4px solid #2E8B57; max-width:100%; animation:ui-in .18s ease-out; }
+.ui-toast.error { border-left-color:#D9644F; }
+.ui-toast.info { border-left-color:#B08D57; }
+.ui-toast.out { opacity:0; transform:translateY(-6px); transition:opacity .25s, transform .25s; }
+@keyframes ui-in { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:none; } }
+@media (max-width: 760px) { .ui-actions { flex-direction:column-reverse; } .ui-btn { width:100%; } .ui-input { font-size:16px; } }
 #auth-banner { display:none; position:sticky; top:0; z-index:9999; font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:13px; }
 #auth-banner .ab { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:10px 16px; line-height:1.5; }
 #auth-banner .ab-w { background:#FBF0D9; color:#6B4A0F; border-bottom:1px solid #E3C98F; }
@@ -581,6 +604,94 @@ html, body {
   }
 
   function uid(prefix){ return (prefix||'p') + Math.random().toString(36).slice(2,9); }
+
+  // ---- Fenêtres et messages intégrés au site (à la place des alert / confirm / prompt du navigateur) ----
+  // uiConfirm → true/false · uiPrompt → texte saisi ou null · uiAlert → message à lire · uiToast → message qui s'efface seul
+  let uiChain = Promise.resolve();
+  function uiDialog(o) {
+    const run = () => new Promise(resolve => {
+      const prevFocus = document.activeElement;
+      const id = 'ui-t' + Math.random().toString(36).slice(2, 7);
+      const ov = document.createElement('div');
+      ov.className = 'ui-overlay';
+      const box = document.createElement('div');
+      box.className = 'ui-dialog'; box.setAttribute('role', o.kind === 'alert' ? 'alertdialog' : 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', id);
+      const h = document.createElement('div'); h.className = 'ui-title'; h.id = id; h.textContent = o.title || '';
+      box.appendChild(h);
+      if (o.message) { const m = document.createElement('div'); m.className = 'ui-msg'; m.textContent = o.message; box.appendChild(m); }
+      let inp = null, err = null;
+      if (o.kind === 'prompt' || o.kind === 'copy') {
+        if (o.label) { const l = document.createElement('label'); l.className = 'ui-label'; l.textContent = o.label; box.appendChild(l); }
+        inp = document.createElement('input'); inp.className = 'ui-input'; inp.type = 'text'; inp.value = o.value == null ? '' : String(o.value);
+        if (o.kind === 'copy') inp.readOnly = true;
+        if (o.inputMode) inp.inputMode = o.inputMode;
+        if (o.maxLength) inp.maxLength = o.maxLength;
+        box.appendChild(inp);
+        err = document.createElement('div'); err.className = 'ui-err'; err.setAttribute('role', 'alert'); box.appendChild(err);
+      }
+      const bar = document.createElement('div'); bar.className = 'ui-actions';
+      let cancelBtn = null;
+      if (!o.hideCancel) { cancelBtn = document.createElement('button'); cancelBtn.type = 'button'; cancelBtn.className = 'ui-btn'; cancelBtn.textContent = o.cancelLabel || 'Annuler'; bar.appendChild(cancelBtn); }
+      const okBtn = document.createElement('button'); okBtn.type = 'button'; okBtn.className = 'ui-btn ui-btn-main' + (o.danger ? ' ui-danger' : ''); okBtn.textContent = o.confirmLabel || 'OK'; bar.appendChild(okBtn);
+      box.appendChild(bar); ov.appendChild(box); document.body.appendChild(ov);
+      let done = false;
+      const finish = (val) => {
+        if (done) return; done = true;
+        document.removeEventListener('keydown', onKey, true);
+        ov.remove();
+        if (prevFocus && prevFocus.isConnected && prevFocus.focus) { try { prevFocus.focus({ preventScroll: true }); } catch (e) {} }
+        resolve(val);
+      };
+      const cancelVal = o.kind === 'confirm' ? false : (o.kind === 'prompt' ? null : undefined);
+      const accept = () => {
+        if (o.kind === 'prompt') {
+          const v = inp.value;
+          const msg = o.validate ? o.validate(v) : '';
+          if (msg) { err.textContent = msg; inp.focus(); return; }
+          finish(v.trim());
+        } else if (o.kind === 'confirm') finish(true);
+        else finish(undefined);
+      };
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(cancelVal); return; }
+        if (e.key === 'Enter' && !(e.target && e.target.tagName === 'BUTTON' && e.target !== okBtn)) { e.preventDefault(); e.stopPropagation(); accept(); return; }
+        if (e.key === 'Tab') {
+          const f = [...box.querySelectorAll('input, button')].filter(x => !x.disabled);
+          if (!f.length) return;
+          const first = f[0], last = f[f.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          else if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+        }
+      }
+      document.addEventListener('keydown', onKey, true);
+      okBtn.addEventListener('click', accept);
+      if (cancelBtn) cancelBtn.addEventListener('click', () => finish(cancelVal));
+      ov.addEventListener('mousedown', (e) => { if (e.target === ov) finish(cancelVal); });
+      if (inp) { inp.addEventListener('input', () => { err.textContent = ''; }); inp.focus(); inp.select(); }
+      else if (o.danger && cancelBtn) cancelBtn.focus();
+      else okBtn.focus();
+    });
+    const p = uiChain.then(run);
+    uiChain = p.catch(() => {});
+    return p;
+  }
+  function uiConfirm(o) { return uiDialog(Object.assign({ kind: 'confirm', confirmLabel: 'Confirmer' }, o)); }
+  function uiPrompt(o) { return uiDialog(Object.assign({ kind: 'prompt', confirmLabel: 'Valider' }, o)); }
+  function uiAlert(o) { return uiDialog(Object.assign({ kind: 'alert', hideCancel: true, confirmLabel: 'OK' }, typeof o === 'string' ? { message: o } : o)); }
+  function uiYearPrompt(title, label) {
+    return uiPrompt({ title, label, value: String(new Date().getFullYear()), inputMode: 'numeric', maxLength: 4, confirmLabel: 'Ajouter',
+      validate: v => /^\d{4}$/.test(v.trim()) ? '' : 'Saisissez une année à 4 chiffres, par exemple ' + new Date().getFullYear() + '.' });
+  }
+  function uiToast(message, kind) {
+    let box = document.getElementById('ui-toasts');
+    if (!box) { box = document.createElement('div'); box.id = 'ui-toasts'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
+    const t = document.createElement('div'); t.className = 'ui-toast ' + (kind || 'ok'); t.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    t.textContent = message; box.appendChild(t);
+    const kill = () => { if (!t.isConnected) return; t.classList.add('out'); setTimeout(() => t.remove(), 250); };
+    t.addEventListener('click', kill);
+    setTimeout(kill, kind === 'error' ? 7000 : 4000);
+  }
 
   // Redimensionne et compresse une photo avant de la stocker en base64.
   // L'affichage sur le site ne dépasse jamais 460 px de haut : inutile de garder une photo
@@ -2848,7 +2959,7 @@ html, body {
         if (bn && !authExpired) { bn.style.display = 'none'; bn.innerHTML = ''; }
       }
       render();
-      window.alert("L'import n'a pas pu être enregistré. Vos données n'ont pas changé. Une sauvegarde de vos données d'avant l'import a quand même été téléchargée (" + nomSauv + ").");
+      uiAlert({ title: "L'import n'a pas pu être enregistré", message: "Vos données n'ont pas changé. Une sauvegarde de vos données d'avant l'import a quand même été téléchargée (" + nomSauv + ")." });
     } else {
       showAuthBanner('info', 'Import terminé. Sauvegarde des données d\'avant l\'import téléchargée : ' + nomSauv + '.');
     }
@@ -3083,9 +3194,9 @@ const menuToggle = document.getElementById('menu-toggle');
           }, 1500);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(val).then(flash).catch(()=>{ window.prompt('Copiez :', val); });
+          navigator.clipboard.writeText(val).then(flash).catch(()=>{ uiDialog({ kind: 'copy', title: 'Copier', message: 'Le presse-papiers est bloqué : sélectionnez le texte et copiez-le (Ctrl+C ou Cmd+C).', value: val, hideCancel: true, confirmLabel: 'Fermer' }); });
         } else {
-          window.prompt('Copiez :', val);
+          uiDialog({ kind: 'copy', title: 'Copier', message: 'Le presse-papiers est bloqué : sélectionnez le texte et copiez-le (Ctrl+C ou Cmd+C).', value: val, hideCancel: true, confirmLabel: 'Fermer' });
         }
       });
     });
@@ -3104,7 +3215,7 @@ const menuToggle = document.getElementById('menu-toggle');
         const file = el.files[0];
         if (!file) return;
         if (file.size > 15 * 1024 * 1024) {
-          alert('Image trop lourde (max 15 Mo).');
+          uiToast('Image trop lourde (max 15 Mo).', 'error');
           return;
         }
         const field = el.dataset.facadeUpload;
@@ -3113,7 +3224,7 @@ const menuToggle = document.getElementById('menu-toggle');
           save();
           render();
         } catch(e) {
-          alert("Erreur lors du traitement de l'image : " + e.message);
+          uiToast("Erreur lors du traitement de l'image : " + e.message, 'error');
         }
       });
     });
@@ -3140,7 +3251,7 @@ const menuToggle = document.getElementById('menu-toggle');
             const okList = l => Array.isArray(l) && l.every(x => x && typeof x === 'object' && typeof x.id === 'string' && x.id);
             if (!parsed || !okList(parsed.scis) || !okList(parsed.properties)) throw new Error('Format invalide');
           } catch (err) {
-            alert('Fichier invalide ou illisible : ' + err.message);
+            uiToast('Fichier invalide ou illisible : ' + err.message, 'error');
             return;
           }
           runImport(parsed, file.name);
@@ -3193,8 +3304,8 @@ const menuToggle = document.getElementById('menu-toggle');
     });
 
     const addSciBtn = document.getElementById('add-sci');
-    if (addSciBtn) addSciBtn.addEventListener('click', () => {
-      const nom = window.prompt('Nom de la nouvelle SCI :', '');
+    if (addSciBtn) addSciBtn.addEventListener('click', async () => {
+      const nom = await uiPrompt({ title: 'Nouvelle SCI', label: 'Nom de la nouvelle SCI', confirmLabel: 'Créer', validate: v => v.trim() ? '' : 'Saisissez un nom.' });
       if (!nom) return;
       const ns = { id: uid('sci'), nom: nom, siren:'', adresse_siege:'', gerant:'', date_creation:'', associes: '', notes: '', email_envoi: '', email_cc: '' };
       scis.push(ns);
@@ -3228,8 +3339,8 @@ const menuToggle = document.getElementById('menu-toggle');
       if (saveSciBtn) saveSciBtn.addEventListener('click', save);
 
       const renameBtn = document.getElementById('sci-rename-btn');
-      if (renameBtn) renameBtn.addEventListener('click', () => {
-        const val = window.prompt('Nouveau nom de la SCI :', sci.nom);
+      if (renameBtn) renameBtn.addEventListener('click', async () => {
+        const val = await uiPrompt({ title: 'Renommer la SCI', label: 'Nouveau nom de la SCI', value: sci.nom, confirmLabel: 'Renommer', validate: v => v.trim() ? '' : 'Saisissez un nom.' });
         if (val) { sci.nom = val; save(); render(); }
       });
 
@@ -3247,7 +3358,7 @@ const menuToggle = document.getElementById('menu-toggle');
         } else {
           deletedSciIds = deletedSciIds.filter(id => id !== sci.id);
           scis = savedScis;
-          window.alert(lastSaveConflict ? `Suppression non effectuée : la SCI "${sci.nom}" a été modifiée par quelqu'un d'autre. Rien n'a été supprimé.` : `Échec de la suppression de la SCI "${sci.nom}" (problème réseau ou serveur). Réessayez.`);
+          uiAlert({ title: 'Suppression non effectuée', message: lastSaveConflict ? `La SCI "${sci.nom}" a été modifiée par quelqu'un d'autre. Rien n'a été supprimé.` : `Échec de la suppression de la SCI "${sci.nom}" (problème réseau ou serveur). Réessayez.` });
         }
         render();
       });
@@ -3316,7 +3427,7 @@ const menuToggle = document.getElementById('menu-toggle');
           const file = el.files[0];
           if (!file) return;
           if (file.size > 15 * 1024 * 1024) {
-            alert('Image trop lourde (max 15 Mo). Vous pouvez aussi coller un lien Drive.');
+            uiToast('Image trop lourde (max 15 Mo). Vous pouvez aussi coller un lien Drive.', 'error');
             return;
           }
           const field = el.dataset.photoUpload;
@@ -3325,7 +3436,7 @@ const menuToggle = document.getElementById('menu-toggle');
             save();
             render();
           } catch(e) {
-            alert("Erreur lors du traitement de l'image : " + e.message);
+            uiToast("Erreur lors du traitement de l'image : " + e.message, 'error');
           }
         });
       });
@@ -3437,7 +3548,7 @@ const menuToggle = document.getElementById('menu-toggle');
         });
 
         app.querySelectorAll('.doc-review-apply-one').forEach(btn => {
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', async () => {
             const key = btn.dataset.field;
             const input = app.querySelector(`[data-review-field="${key}"]`);
             const val = input ? input.value.trim() : '';
@@ -3446,7 +3557,7 @@ const menuToggle = document.getElementById('menu-toggle');
                 // Un montant de taxe foncière n'a de sens que rattaché à une
                 // année précise — on demande l'année plutôt que de l'appliquer
                 // à un champ générique sans date (onglet Taxe foncière).
-                const y = window.prompt("Pour quelle année ce montant de taxe foncière s'applique-t-il ?", String(new Date().getFullYear()));
+                const y = await uiYearPrompt('Taxe foncière', "Pour quelle année ce montant de taxe foncière s'applique-t-il ?");
                 if (y && /^\d{4}$/.test(y)) {
                   if (!p.taxe_fonciere_historique) p.taxe_fonciere_historique = [];
                   const existing = p.taxe_fonciere_historique.find(h => String(h.annee) === y);
@@ -3515,7 +3626,7 @@ const menuToggle = document.getElementById('menu-toggle');
           docAnalysisResult.tableau_amortissement = [];
           save();
           render();
-          if (applied) alert(applied + ' échéance(s) appliquée(s) au suivi crédit.');
+          if (applied) uiToast(applied + ' échéance(s) appliquée(s) au suivi crédit.', 'ok');
         });
         const dismissCreditBtn = document.getElementById('dismiss-credit-schedule');
         if (dismissCreditBtn) dismissCreditBtn.addEventListener('click', () => {
@@ -3595,8 +3706,8 @@ const menuToggle = document.getElementById('menu-toggle');
           else { f.statut = 'paye'; f.date_paiement = new Date().toISOString().slice(0,10); }
           save(); render();
         }));
-        app.querySelectorAll('.cf-del').forEach(btn => btn.addEventListener('click', () => {
-          if (!window.confirm('Supprimer cette ligne ?')) return;
+        app.querySelectorAll('.cf-del').forEach(btn => btn.addEventListener('click', async () => {
+          if (!await uiConfirm({ title: 'Supprimer cette ligne ?', message: 'Cette ligne sera retirée de la liste.', confirmLabel: 'Supprimer', danger: true })) return;
           p.copro_factures = (p.copro_factures || []).filter(f => f.id !== btn.dataset.id);
           coproOpenRow = null; save(); render();
         }));
@@ -3614,11 +3725,11 @@ const menuToggle = document.getElementById('menu-toggle');
 
       if (openTab === 'echeances') {
         const addYearBtn = document.getElementById('tf-add-year-btn');
-        if (addYearBtn) addYearBtn.addEventListener('click', () => {
-          const y = window.prompt('Année de la taxe foncière :', String(new Date().getFullYear()));
+        if (addYearBtn) addYearBtn.addEventListener('click', async () => {
+          const y = await uiYearPrompt('Taxe foncière', 'Année de la taxe foncière');
           if (!y || !/^\d{4}$/.test(y)) return;
           if (!p.taxe_fonciere_historique) p.taxe_fonciere_historique = [];
-          if (p.taxe_fonciere_historique.some(h => String(h.annee) === y)) { alert('Cette année est déjà dans la liste.'); return; }
+          if (p.taxe_fonciere_historique.some(h => String(h.annee) === y)) { uiToast('Cette année est déjà dans la liste.', 'info'); return; }
           p.taxe_fonciere_historique.push({ annee: y, montant: '', date: '' });
           save();
           render();
@@ -3662,10 +3773,10 @@ const menuToggle = document.getElementById('menu-toggle');
             if (totalSpan) totalSpan.textContent = `TVA ${formatMoney(amounts.tva)} · TTC ${formatMoney(amounts.totalTTC)}`;
           };
           const fixBtnEl = row.querySelector('.lm-fix');
-          if (fixBtnEl) fixBtnEl.addEventListener('click', () => {
+          if (fixBtnEl) fixBtnEl.addEventListener('click', async () => {
             const k = y + '-' + m;
             if (unlockedLoyers.has(k)) { unlockedLoyers.delete(k); render(); return; }
-            if (!window.confirm(`Corriger ${MONTH_NAMES_FULL[parseInt(m,10)-1]} ${y} ?\n\nLe statut, la date et les montants de ce mois versé seront déverrouillés.`)) return;
+            if (!await uiConfirm({ title: `Corriger ${MONTH_NAMES_FULL[parseInt(m,10)-1]} ${y} ?`, message: 'Le statut, la date et les montants de ce mois versé seront déverrouillés.', confirmLabel: 'Corriger' })) return;
             unlockedLoyers.add(k);
             render();
           });
@@ -3690,16 +3801,16 @@ const menuToggle = document.getElementById('menu-toggle');
           montantPayeInp.addEventListener('input', () => { p.loyer_registre[y][m].montant_paye = montantPayeInp.value; scheduleSave(); });
           montantPayeInp.addEventListener('blur', () => save());
           const delBtn = row.querySelector('.lm-del');
-          if (delBtn) delBtn.addEventListener('click', () => {
-            if (!window.confirm(`Supprimer ${MONTH_NAMES_FULL[parseInt(m,10)-1]} ${y} du registre des loyers ? Cette action est irréversible.`)) return;
+          if (delBtn) delBtn.addEventListener('click', async () => {
+            if (!await uiConfirm({ title: `Supprimer ${MONTH_NAMES_FULL[parseInt(m,10)-1]} ${y} ?`, message: 'Ce mois sera retiré du registre des loyers. Cette action est irréversible.', confirmLabel: 'Supprimer', danger: true })) return;
             delete p.loyer_registre[y][m];
             save();
             render();
           });
         });
         const addYearBtn = document.getElementById('add-loyer-year');
-        if (addYearBtn) addYearBtn.addEventListener('click', () => {
-          const y = window.prompt('Année à ajouter :', String(new Date().getFullYear()));
+        if (addYearBtn) addYearBtn.addEventListener('click', async () => {
+          const y = await uiYearPrompt('Ajouter une année', 'Année à ajouter au registre des loyers');
           if (!y || !/^\d{4}$/.test(y)) return;
           if (!p.loyer_registre) p.loyer_registre = {};
           if (!p.loyer_registre[y]) {
@@ -3763,7 +3874,7 @@ const menuToggle = document.getElementById('menu-toggle');
 
         const revStartBtn = document.getElementById('revision-start-btn');
         if (revStartBtn) revStartBtn.addEventListener('click', async () => {
-          if (!p.revision_indice_type) { alert("Choisissez d'abord le type d'indice (ILC, ILAT ou ICC) dans les paramètres de révision."); return; }
+          if (!p.revision_indice_type) { uiToast("Choisissez d'abord le type d'indice (ILC, ILAT ou ICC) dans les paramètres de révision.", 'info'); return; }
           const flag = document.getElementById('save-flag');
           const say = (t) => { if (flag) flag.textContent = t; };
           revStartBtn.disabled = true;
@@ -3800,12 +3911,13 @@ const menuToggle = document.getElementById('menu-toggle');
             const dateTxt = p.revision_date_prochaine ? new Date(p.revision_date_prochaine).toLocaleDateString('fr-FR') : "aujourd'hui";
             const nt = parseTrim(nouveau.trimestre); const trimTxt = nt ? (nt.q + (nt.q === 1 ? 'er' : 'ème') + ' trimestre ' + nt.y) : formatTrimestreFr(nouveau.trimestre);
             say('');
-            if (!window.confirm(`Révision effective au ${dateTxt}\n\nIndice ${p.revision_indice_type} : ${baseVal} (${baseTrim}) → ${newVal} (${trimTxt})\nLoyer annuel HT : ${loyerActuel.toLocaleString('fr-FR')} € → ${newLoyer.toLocaleString('fr-FR')} €\n\nAppliquer cette révision ?`)) { revStartBtn.disabled = false; render(); return; }
+            if (!await uiConfirm({ title: `Révision effective au ${dateTxt}`, message: `Indice ${p.revision_indice_type} : ${baseVal} (${baseTrim}) → ${newVal} (${trimTxt})\nLoyer annuel HT : ${loyerActuel.toLocaleString('fr-FR')} € → ${newLoyer.toLocaleString('fr-FR')} €`, confirmLabel: 'Appliquer la révision' })) { revStartBtn.disabled = false; render(); return; }
             appliquerRevision(String(nouveau.valeur), trimTxt, newLoyer);
-            alert('Révision enregistrée. Vous pouvez générer le courrier dans "Générer un document".');
+            uiToast('Révision enregistrée. Vous pouvez générer le courrier dans « Générer un document ».', 'ok');
           } catch (e) {
             say('');
-            alert(/insee_lookup_failed/.test(e.message || '') ? "L'indice INSEE nécessaire à cette révision n'est pas encore publié, il n'y a donc rien à réviser pour le moment.\n\nVous pouvez tout de même saisir les valeurs à la main dans le formulaire qui s'ouvre." : "Révision automatique impossible : " + (e.message || e) + "\n\nVous pouvez saisir les valeurs à la main dans le formulaire qui s'ouvre.");
+            { const insee = /insee_lookup_failed/.test(e.message || '');
+              uiAlert({ title: insee ? 'Indice INSEE pas encore publié' : 'Révision automatique impossible', message: (insee ? "L'indice INSEE nécessaire à cette révision n'est pas encore publié, il n'y a donc rien à réviser pour le moment." : String(e.message || e)) + "\n\nVous pouvez tout de même saisir les valeurs à la main dans le formulaire qui s'ouvre." }); }
             revisionFormOpen = true;
             render();
           }
@@ -3813,7 +3925,7 @@ const menuToggle = document.getElementById('menu-toggle');
 
         const inseeLookupBtn = document.getElementById('insee-lookup-btn');
         if (inseeLookupBtn) inseeLookupBtn.addEventListener('click', async () => {
-          if (!p.revision_indice_type) { alert("Choisissez d'abord le type d'indice (ILC, ILAT ou ICC) ci-dessus."); return; }
+          if (!p.revision_indice_type) { uiToast("Choisissez d'abord le type d'indice (ILC, ILAT ou ICC) ci-dessus.", 'info'); return; }
           inseeLookupBusy = true; inseeLookupError = ''; inseeLookupResult = null; render();
           try {
             const res = await fetch(BACKEND_URL, {
@@ -3851,9 +3963,9 @@ const menuToggle = document.getElementById('menu-toggle');
           const newIndiceValeur = (document.getElementById('rev-new-indice-valeur').value || '').trim();
           const newIndiceTrimestre = (document.getElementById('rev-new-indice-trimestre').value || '').trim();
           const newLoyer = parseNum(document.getElementById('rev-new-loyer').value);
-          if (!newLoyer) { alert('Merci de renseigner le nouveau loyer annuel HT.'); return; }
+          if (!newLoyer) { uiToast('Merci de renseigner le nouveau loyer annuel HT.', 'info'); return; }
           appliquerRevision(newIndiceValeur, newIndiceTrimestre, newLoyer);
-          alert('Révision enregistrée. Vous pouvez générer le courrier dans "Générer un document".');
+          uiToast('Révision enregistrée. Vous pouvez générer le courrier dans « Générer un document ».', 'ok');
         });
       }
 
@@ -3864,7 +3976,7 @@ const menuToggle = document.getElementById('menu-toggle');
           const recurrence = el.dataset.recfixed || p[rf];
           const newDate = addInterval(p[df], recurrence);
           if (newDate) { p[df] = newDate; save(); render(); }
-          else { alert('Choisissez une récurrence (mensuelle, trimestrielle, annuelle) avant de marquer comme réglé.'); }
+          else { uiToast('Choisissez une récurrence (mensuelle, trimestrielle, annuelle) avant de marquer comme réglé.', 'info'); }
         });
       });
 
@@ -3884,16 +3996,16 @@ const menuToggle = document.getElementById('menu-toggle');
           dateInp.addEventListener('input', () => { p.credit_registre[y][m].date = dateInp.value; scheduleSave(); });
           dateInp.addEventListener('blur', () => save());
           const delBtn = row.querySelector('.cm2-del');
-          if (delBtn) delBtn.addEventListener('click', () => {
-            if (!window.confirm(`Supprimer ${MONTH_NAMES_FULL[parseInt(m,10)-1]} ${y} du suivi crédit ? Cette action est irréversible.`)) return;
+          if (delBtn) delBtn.addEventListener('click', async () => {
+            if (!await uiConfirm({ title: `Supprimer ${MONTH_NAMES_FULL[parseInt(m,10)-1]} ${y} ?`, message: 'Cette échéance sera retirée du suivi crédit. Cette action est irréversible.', confirmLabel: 'Supprimer', danger: true })) return;
             delete p.credit_registre[y][m];
             save();
             render();
           });
         });
         const addCreditYearBtn = document.getElementById('add-credit-year');
-        if (addCreditYearBtn) addCreditYearBtn.addEventListener('click', () => {
-          const y = window.prompt('Année à ajouter :', String(new Date().getFullYear()));
+        if (addCreditYearBtn) addCreditYearBtn.addEventListener('click', async () => {
+          const y = await uiYearPrompt('Ajouter une année', 'Année à ajouter au suivi crédit');
           if (!y || !/^\d{4}$/.test(y)) return;
           if (!p.credit_registre) p.credit_registre = {};
           if (!p.credit_registre[y]) {
@@ -3941,7 +4053,7 @@ const menuToggle = document.getElementById('menu-toggle');
           // pas afficher un bien "supprimé" qui existe encore sur le serveur.
           deletedPropertyIds = deletedPropertyIds.filter(id => id !== p.id);
           properties = savedProperties;
-          window.alert(lastSaveConflict ? `Suppression non effectuée : "${propLabel(p)}" a été modifié par quelqu'un d'autre. Rien n'a été supprimé.` : `Échec de la suppression de "${propLabel(p)}" (problème réseau ou serveur). Le bien n'a pas été supprimé. Réessayez.`);
+          uiAlert({ title: 'Suppression non effectuée', message: lastSaveConflict ? `"${propLabel(p)}" a été modifié par quelqu'un d'autre. Rien n'a été supprimé.` : `Échec de la suppression de "${propLabel(p)}" (problème réseau ou serveur). Le bien n'a pas été supprimé. Réessayez.` });
         }
         render();
       });
