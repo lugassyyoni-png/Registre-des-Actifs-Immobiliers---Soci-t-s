@@ -264,9 +264,12 @@ html, body {
 #sci-app .idx-empty { margin: 2px 10px 4px 24px; padding: 2px 12px; font: italic 11.5px -apple-system, sans-serif; color: #B0A68C; }
 #sci-app .add-menu { display: none; }
 #sci-app .add-menu.open { display: block; }
-#sci-app .add-menu .add-sci, #sci-app .add-menu .add-opt { margin: 4px 12px 0 24px; width: calc(100% - 36px); color: #1C2333; border-style: solid; background: #FFFEFB; }
-#sci-app .add-sub { margin: 8px 12px 0 24px; font: 11px -apple-system, sans-serif; color: #948B72; }
-#sci-app .add-menu .add-sub + .add-opt { margin-top: 3px; }
+#sci-app .add-menu.open { margin: 6px 12px 0; padding: 4px; background: #FBF7EE; border: 1px solid #E5DCC4; border-radius: 10px; box-shadow: 0 2px 8px rgba(28,35,51,.06); }
+#sci-app .add-menu .add-sci, #sci-app .add-menu .add-opt { display: flex; align-items: center; gap: 9px; margin: 0; width: 100%; padding: 8px 10px; border: none; border-radius: 7px; background: transparent; color: #1C2333; font-size: 12.5px; text-align: left; }
+#sci-app .add-menu .add-sci::before { content: '+'; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #1C2333; color: #FBF7EE; font-size: 12px; line-height: 1; flex-shrink: 0; }
+#sci-app .add-menu .add-opt::before { content: ''; width: 6px; height: 6px; margin: 0 5px; border-radius: 50%; background: #B08D57; flex-shrink: 0; }
+#sci-app .add-menu .add-sci:hover, #sci-app .add-menu .add-opt:hover { background: #ECE1C4; color: #1C2333; }
+#sci-app .add-menu .add-sub { margin: 6px 10px 2px; padding-top: 8px; border-top: 1px solid #E5DCC4; font: 600 10.5px -apple-system, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #948B72; }
 #sci-app .sidebar-legend { margin: 18px 12px 6px; padding-top: 10px; border-top: 1px solid #E5DCC4; }
 #sci-app .sci-group-head {
   display: flex; justify-content: space-between; align-items: center;
