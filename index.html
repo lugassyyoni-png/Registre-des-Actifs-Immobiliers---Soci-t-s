@@ -449,9 +449,9 @@ html, body {
   // Redimensionne et compresse une photo avant de la stocker en base64.
   // L'affichage sur le site ne dépasse jamais 460 px de haut : inutile de garder une photo
   // de téléphone à pleine résolution. La photo est réduite jusqu'à tenir sous maxChars
-  // caractères (150 000, soit environ 110 Ko), car tout le fichier de données est relu et renvoyé
+  // caractères (195 000, soit environ 145 Ko), car tout le fichier de données est relu et renvoyé
   // à chaque enregistrement.
-  const PHOTO_MAX_CHARS = 150000;
+  const PHOTO_MAX_CHARS = 195000;
   function resizeImageForStorage(file, maxWidth, quality, maxChars){
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
