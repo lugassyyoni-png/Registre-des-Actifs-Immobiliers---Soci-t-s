@@ -863,7 +863,7 @@ html, body {
     const timer = setTimeout(() => ctrl.abort(), LOAD_TIMEOUT_MS);
     let unauthorized = false;
     try {
-      const res = await fetch(BACKEND_URL + '?id_token=' + encodeURIComponent(window.GOOGLE_ID_TOKEN || ''), { signal: ctrl.signal });
+      const res = await fetch(BACKEND_URL + '?v=2&id_token=' + encodeURIComponent(window.GOOGLE_ID_TOKEN || ''), { signal: ctrl.signal });
       let json;
       try { json = await res.json(); } catch(_) { throw new Error('reponse_illisible'); }
       if (!json || typeof json !== 'object') throw new Error('reponse_illisible');
@@ -1061,11 +1061,13 @@ html, body {
       return false;
     }
     try {
-            const res = await fetch(BACKEND_URL + '?id_token=' + encodeURIComponent(window.GOOGLE_ID_TOKEN || ''));
+            const res = await fetch(BACKEND_URL + '?v=2&id_token=' + encodeURIComponent(window.GOOGLE_ID_TOKEN || ''));
       const remote = await res.json();
       if (remote && remote.error) throw new Error(remote.error);
       const remoteScis = remote.scis || [];
       const remoteProps = remote.properties || [];
+      // Numéro de version du fichier au moment où on le lit : le serveur refuse l'envoi si quelqu'un a enregistré entre-temps.
+      const baseRev = Number(remote._rev) > 0 ? Math.floor(Number(remote._rev)) : 0;
 
       const conflicts = [];
       const restoredSci = [], restoredProp = [];
@@ -1110,9 +1112,15 @@ html, body {
 
       const postRes = await fetch(BACKEND_URL, {
         method: 'POST',
-              body: JSON.stringify({ id_token: (window.GOOGLE_ID_TOKEN || ''), scis: mergedScis, properties: mergedProps })
+              body: JSON.stringify({ id_token: (window.GOOGLE_ID_TOKEN || ''), base_rev: baseRev, scis: mergedScis, properties: mergedProps })
       });
       const json = await postRes.json();
+      if (json.error === 'version_perimee') {
+        // Quelqu'un a enregistré entre notre lecture et notre envoi : on relit, on refait la fusion et on renvoie (rien n'est écrasé).
+        const essai = (o._essai || 0) + 1;
+        if (essai <= 3) return save(Object.assign({}, o, { _essai: essai }));
+        throw new Error('version_perimee');
+      }
       if (json.error) throw new Error(json.error);
       baseScis = snapshotNorm(mergedScis);
       baseProps = snapshotNorm(mergedProps);
@@ -1147,7 +1155,7 @@ html, body {
     const id = kind === 'bien' ? selectedId : selectedSciId;
     refreshBusy = true;
     try {
-      const res = await fetch(BACKEND_URL + '?id_token=' + encodeURIComponent(window.GOOGLE_ID_TOKEN || ''));
+      const res = await fetch(BACKEND_URL + '?v=2&id_token=' + encodeURIComponent(window.GOOGLE_ID_TOKEN || ''));
       const remote = await res.json();
       if (remote && remote.error) { if (remote.error === 'unauthorized') showAuthBanner('expired'); return; }
       // L'écran a pu changer pendant l'attente
