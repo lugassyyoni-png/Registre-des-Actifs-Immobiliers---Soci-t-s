@@ -2416,7 +2416,6 @@ html, body {
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <button id="sci-rename-btn" class="sans" style="border:none; background:none; color:#948B72; font-size:12px; cursor:pointer; text-decoration:underline;">Renommer</button>
-          <button id="sci-delete-btn" class="sans" style="border:none; background:none; color:#D2543B; font-size:12px; cursor:pointer; text-decoration:underline;">Supprimer</button>
           ${editToggleButton(sciEditMode, 'sci-edit-toggle')}
         </div>
       </div>
@@ -2439,7 +2438,169 @@ html, body {
         <button class="primary" id="save-sci-btn">Enregistrer</button>
         <span class="save-flag" id="save-flag"></span>
       </div>` : ''}
+      ${dangerZoneHtml('sci', sci, items.length ? (items.length + ' bien' + (items.length > 1 ? 's' : '') + ' encore rattaché' + (items.length > 1 ? 's' : '') + ' à cette SCI. Déplacez-les ou supprimez-les d\'abord (onglet Identification de chaque bien) avant de pouvoir supprimer la SCI.') : '')}
     `;
+  }
+
+  // ---- Zone dangereuse : suppression d'un bien ou d'une SCI, avec confirmation par saisie du nom ----
+  let dzKey = '', dzText = '', dzOpen = false;
+  function dzName(kind, x){
+    return kind === 'sci' ? String(x.nom || 'SCI sans nom').trim() : String(x.adresse || x.nom || 'Nouveau bien').trim();
+  }
+  function dzNorm(t){ return String(t || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function dangerZoneHtml(kind, x, blockedMsg){
+    const key = kind + ':' + x.id;
+    if (dzKey !== key) { dzKey = key; dzText = ''; dzOpen = false; }
+    const name = dzName(kind, x);
+    const matches = !blockedMsg && dzNorm(dzText) === dzNorm(name);
+    const what = kind === 'sci' ? 'cette SCI' : 'ce bien';
+    return `<details id="danger-zone" ${dzOpen ? 'open' : ''} style="margin-top:28px; border:1px solid #E3B7AB; border-radius:10px; background:#FDF6F3; font-family:-apple-system,Helvetica,Arial,sans-serif;">
+      <summary style="cursor:pointer; padding:10px 14px; color:#8a3324; font-weight:600; font-size:13px;">Zone dangereuse</summary>
+      <div style="padding:2px 14px 14px; font-size:13px; line-height:1.5; color:#1C2333;">
+        ${blockedMsg ? `<div style="color:#8a3324;">${esc(blockedMsg)}</div>` : `
+        <div>Supprimer ${what} efface définitivement sa fiche, ses documents et son historique. Cette action est irréversible.</div>
+        <label for="dz-input" style="display:block; margin-top:10px;">Pour confirmer, tapez le nom : <b>${esc(name)}</b></label>
+        <input id="dz-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(dzText)}" style="margin-top:6px; width:100%; max-width:360px; box-sizing:border-box; padding:8px 10px; border:1px solid #DCD2B8; border-radius:8px; font-size:14px;">
+        <div style="margin-top:10px;"><button id="dz-btn" type="button" ${matches ? '' : 'disabled'} style="border:1px solid #B0452E; background:${matches ? '#B0452E' : '#F3DDD6'}; color:${matches ? '#fff' : '#B79A92'}; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; cursor:${matches ? 'pointer' : 'not-allowed'};">Supprimer définitivement</button></div>`}
+      </div>
+    </details>`;
+  }
+  function wireDangerZone(kind, x, doDelete){
+    const det = document.getElementById('danger-zone');
+    if (!det) return;
+    det.addEventListener('toggle', () => { dzOpen = det.open; });
+    const inp = document.getElementById('dz-input');
+    const btn = document.getElementById('dz-btn');
+    if (!inp || !btn) return;
+    const name = dzName(kind, x);
+    const refresh = () => {
+      const m = dzNorm(inp.value) === dzNorm(name);
+      btn.disabled = !m;
+      btn.style.background = m ? '#B0452E' : '#F3DDD6';
+      btn.style.color = m ? '#fff' : '#B79A92';
+      btn.style.cursor = m ? 'pointer' : 'not-allowed';
+    };
+    inp.addEventListener('input', () => { dzText = inp.value; refresh(); });
+    btn.addEventListener('click', () => {
+      if (dzNorm(inp.value) !== dzNorm(name)) return;
+      dzKey = ''; dzText = ''; dzOpen = false;
+      doDelete(btn);
+    });
+  }
+
+  // ---- Export / import de sauvegarde ----
+  function downloadBackupFile(prefix){
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const stamp = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + 'h' + pad(d.getMinutes());
+    const blob = new Blob([JSON.stringify({ scis, properties }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = prefix + '-' + stamp + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return a.download;
+  }
+
+  function importRecap(parsed){
+    const part = (kind, cur, fil) => {
+      const label = kind === 'sci' ? (x => x.nom || 'SCI sans nom') : (x => propLabel(x));
+      const curMap = new Map(cur.map(x => [x.id, x]));
+      const filIds = new Set(fil.map(x => x.id));
+      const r = { remplaces: [], ajoutes: [], identiques: 0, conserves: [] };
+      fil.forEach(f => {
+        const c = curMap.get(f.id);
+        if (!c) { r.ajoutes.push(label(f)); return; }
+        if (normItem(c) === normItem(f)) { r.identiques++; return; }
+        let t = label(c);
+        if (kind === 'bien') {
+          const a = (c.documents || []).length, b = (f.documents || []).length;
+          if (a !== b) t += ' (documents : ' + a + ' → ' + b + ')';
+        }
+        r.remplaces.push(t);
+      });
+      cur.forEach(c => { if (!filIds.has(c.id)) r.conserves.push(label(c)); });
+      return r;
+    };
+    return { sci: part('sci', scis, parsed.scis), bien: part('bien', properties, parsed.properties) };
+  }
+
+  function askImportConfirm(fileName, recap){
+    return new Promise(resolve => {
+      const old = document.getElementById('import-modal');
+      if (old) old.remove();
+      const wrap = document.createElement('div');
+      wrap.id = 'import-modal';
+      wrap.setAttribute('role', 'dialog');
+      wrap.setAttribute('aria-modal', 'true');
+      wrap.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:10000; display:flex; align-items:center; justify-content:center; padding:16px;';
+      const li = arr => arr.length ? '<ul style="margin:4px 0 0; padding-left:18px;">' + arr.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '';
+      const block = (titre, couleur, r, kind) => {
+        const parts = [];
+        if (r.remplaces.length) parts.push('<div style="margin-top:8px;"><b style="color:#8a3324;">Remplacés (' + r.remplaces.length + ')</b> : la version actuelle est écrasée par celle du fichier' + li(r.remplaces) + '</div>');
+        if (r.ajoutes.length) parts.push('<div style="margin-top:8px;"><b style="color:#245B34;">Ajoutés (' + r.ajoutes.length + ')</b>' + li(r.ajoutes) + '</div>');
+        if (r.conserves.length) parts.push('<div style="margin-top:8px;"><b>Conservés (' + r.conserves.length + ')</b> : absents du fichier, ils ne sont pas supprimés' + li(r.conserves) + '</div>');
+        if (r.identiques) parts.push('<div style="margin-top:8px; color:#6B6450;">Identiques, inchangés : ' + r.identiques + '</div>');
+        return '<div style="margin-top:12px;"><div style="font-weight:700; font-size:13px; border-bottom:1px solid #DCD2B8; padding-bottom:2px;">' + titre + '</div>' + (parts.join('') || '<div style="color:#6B6450; margin-top:6px;">Aucun.</div>') + '</div>';
+      };
+      const nothing = !recap.sci.remplaces.length && !recap.sci.ajoutes.length && !recap.bien.remplaces.length && !recap.bien.ajoutes.length;
+      const bs = 'padding:10px 14px; border-radius:8px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; font-size:14px; font-weight:600; cursor:pointer;';
+      wrap.innerHTML = '<div style="background:#FBF7EE; border-radius:12px; max-width:520px; width:100%; max-height:90vh; overflow:auto; padding:18px 20px; font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:13px; line-height:1.5; color:#1C2333;">'
+        + '<h3 style="margin:0 0 6px; font-size:16px;">Importer une sauvegarde</h3>'
+        + '<div style="color:#6B6450;">Fichier : ' + esc(fileName) + '</div>'
+        + (nothing ? '<p style="margin:12px 0 0;">Ce fichier ne change rien : tout ce qu\'il contient est déjà identique à vos données.</p>'
+          : '<p style="margin:12px 0 0; padding:8px 10px; background:#E8EEF7; border-radius:8px;">Avant tout changement, vos données actuelles seront téléchargées automatiquement sur votre appareil (fichier « registre-actifs-avant-import »).</p>')
+        + block('Biens', '', recap.bien, 'bien') + block('SCI', '', recap.sci, 'sci')
+        + '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap;">'
+        + '<button type="button" id="im-cancel" style="' + bs + ' border-color:#B08D57;">' + (nothing ? 'Fermer' : 'Annuler') + '</button>'
+        + (nothing ? '' : '<button type="button" id="im-ok" style="' + bs + ' background:#B0452E; border-color:#B0452E; color:#fff;">Sauvegarder puis importer</button>')
+        + '</div></div>';
+      document.body.appendChild(wrap);
+      const done = v => { document.removeEventListener('keydown', onKey); wrap.remove(); resolve(v); };
+      const onKey = e => { if (e.key === 'Escape') done(false); };
+      document.addEventListener('keydown', onKey);
+      wrap.querySelector('#im-cancel').addEventListener('click', () => done(false));
+      const okb = wrap.querySelector('#im-ok'); if (okb) okb.addEventListener('click', () => done(true));
+      wrap.addEventListener('click', e => { if (e.target === wrap) done(false); });
+      wrap.querySelector('#im-cancel').focus();
+    });
+  }
+
+  async function runImport(parsed, fileName){
+    const recap = importRecap(parsed);
+    const go = await askImportConfirm(fileName, recap);
+    if (!go) return;
+    const nomSauv = downloadBackupFile('registre-actifs-avant-import');
+    const prev = { scis, properties, ts: new Set(touchedSciIds), tp: new Set(touchedPropertyIds), ds: deletedSciIds.slice(), dp: deletedPropertyIds.slice(), selectedId, selectedSciId, viewMode };
+    const fs = new Set(parsed.scis.map(x => x.id)), fp = new Set(parsed.properties.map(x => x.id));
+    // Les éléments absents du fichier sont conservés tels quels (comme annoncé dans le récapitulatif).
+    scis = parsed.scis.concat(prev.scis.filter(x => !fs.has(x.id)));
+    properties = parsed.properties.concat(prev.properties.filter(x => !fp.has(x.id)));
+    deletedSciIds = deletedSciIds.filter(id => !fs.has(id));
+    deletedPropertyIds = deletedPropertyIds.filter(id => !fp.has(id));
+    parsed.scis.forEach(x => touchedSciIds.add(x.id));
+    parsed.properties.forEach(x => touchedPropertyIds.add(x.id));
+    selectedId = null; selectedSciId = null; viewMode = 'overview';
+    render();
+    const ok = await save();
+    if (!ok) {
+      scis = prev.scis; properties = prev.properties;
+      touchedSciIds = prev.ts; touchedPropertyIds = prev.tp;
+      deletedSciIds = prev.ds; deletedPropertyIds = prev.dp;
+      selectedId = prev.selectedId; selectedSciId = prev.selectedSciId; viewMode = prev.viewMode;
+      if (conflictPending) {
+        conflictPending = false;
+        const bn = document.getElementById('auth-banner');
+        if (bn && !authExpired) { bn.style.display = 'none'; bn.innerHTML = ''; }
+      }
+      render();
+      window.alert("L'import n'a pas pu être enregistré. Vos données n'ont pas changé. Une sauvegarde de vos données d'avant l'import a quand même été téléchargée (" + nomSauv + ").");
+    } else {
+      showAuthBanner('info', 'Import terminé. Sauvegarde des données d\'avant l\'import téléchargée : ' + nomSauv + '.');
+    }
   }
 
   function render(){
@@ -2583,10 +2744,10 @@ html, body {
 
         <div class="toolbar">
           <button class="primary" id="save-btn">Enregistrer maintenant</button>
-          <button id="del-btn">Supprimer ce bien</button>
           <span class="save-flag" id="save-flag"></span>
           <span class="gen-note" style="margin:0;">Sauvegarde automatique activée</span>
         </div>
+        ${dangerZoneHtml('bien', p, '')}
       `;
     }
 
@@ -2670,19 +2831,7 @@ const menuToggle = document.getElementById('menu-toggle');
     });
 
     const exportBtn = document.getElementById('export-btn');
-    if (exportBtn) exportBtn.addEventListener('click', () => {
-      const data = JSON.stringify({ scis, properties }, null, 2);
-      const blob = new Blob([data], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const date = new Date().toISOString().slice(0,10);
-      a.href = url;
-      a.download = `registre-actifs-sauvegarde-${date}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    });
+    if (exportBtn) exportBtn.addEventListener('click', () => { downloadBackupFile('registre-actifs-sauvegarde'); });
 
     const importBtn = document.getElementById('import-btn');
     const importFile = document.getElementById('import-file');
@@ -2690,25 +2839,20 @@ const menuToggle = document.getElementById('menu-toggle');
       importBtn.addEventListener('click', () => importFile.click());
       importFile.addEventListener('change', (e) => {
         const file = e.target.files[0];
+        e.target.value = '';
         if (!file) return;
         const reader = new FileReader();
         reader.onload = (ev) => {
+          let parsed;
           try {
-            const parsed = JSON.parse(ev.target.result);
-            if (!parsed.scis || !parsed.properties) throw new Error('Format invalide');
-            if (!window.confirm('Remplacer les données actuelles par celles de ce fichier ?')) return;
-            scis = parsed.scis;
-            properties = parsed.properties;
-            touchedSciIds = new Set(scis.map(s => s.id));
-            touchedPropertyIds = new Set(properties.map(pr => pr.id));
-            selectedId = null;
-            selectedSciId = null;
-            viewMode = 'overview';
-            save();
-            render();
+            parsed = JSON.parse(ev.target.result);
+            const okList = l => Array.isArray(l) && l.every(x => x && typeof x === 'object' && typeof x.id === 'string' && x.id);
+            if (!parsed || !okList(parsed.scis) || !okList(parsed.properties)) throw new Error('Format invalide');
           } catch (err) {
             alert('Fichier invalide ou illisible : ' + err.message);
+            return;
           }
+          runImport(parsed, file.name);
         };
         reader.readAsText(file);
       });
@@ -2798,14 +2942,8 @@ const menuToggle = document.getElementById('menu-toggle');
         if (val) { sci.nom = val; save(); render(); }
       });
 
-      const deleteSciBtn = document.getElementById('sci-delete-btn');
-      if (deleteSciBtn) deleteSciBtn.addEventListener('click', async () => {
-        const attached = properties.filter(x => x.sci_id === sci.id);
-        if (attached.length) {
-          alert(`Impossible : ${attached.length} bien(s) encore rattaché(s) à cette SCI. Déplacez-les ou supprimez-les d'abord (onglet Identification de chaque bien).`);
-          return;
-        }
-        if (!window.confirm(`Supprimer définitivement la SCI "${sci.nom}" ? Cette action est irréversible.`)) return;
+      wireDangerZone('sci', sci, async (deleteSciBtn) => {
+        if (properties.some(x => x.sci_id === sci.id)) return;
         deleteSciBtn.disabled = true;
         deleteSciBtn.textContent = 'Suppression…';
         deletedSciIds.push(sci.id);
@@ -3481,9 +3619,7 @@ const menuToggle = document.getElementById('menu-toggle');
     if (viewMode==='detail' && p) {
       const saveBtn = document.getElementById('save-btn');
       if (saveBtn) saveBtn.addEventListener('click', save);
-      const delBtn = document.getElementById('del-btn');
-      if (delBtn) delBtn.addEventListener('click', async () => {
-        if (!window.confirm(`Supprimer définitivement "${propLabel(p)}" ? Cette action est irréversible.`)) return;
+      wireDangerZone('bien', p, async (delBtn) => {
         delBtn.disabled = true;
         delBtn.textContent = 'Suppression…';
         deletedPropertyIds.push(p.id);
