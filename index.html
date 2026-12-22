@@ -545,7 +545,7 @@ html, body {
         window.google.accounts.id.renderButton(document.getElementById('auth-banner-btn'), { theme: 'outline', size: 'medium', shape: 'pill', text: 'signin_with' });
       } catch(err) { console.error('Bouton de reconnexion indisponible', err); }
     } else if (kind === 'conflict') {
-      el.innerHTML = '<div class="ab ab-w" role="alert"><div><strong>Enregistrement en attente.</strong> Un bien ou une SCI a été modifié par quelqu\'un d\'autre. Vos modifications restent à l\'écran, rien n\'a été écrasé.</div><button type="button" id="conflict-resolve-btn" style="padding:6px 12px; border-radius:8px; border:1px solid #B08D57; background:#FFFEFB; cursor:pointer; font-family:inherit;">Résoudre</button></div>';
+      el.innerHTML = '<div class="ab ab-w" role="alert"><div><strong>Enregistrement en attente.</strong> Modifié par quelqu\'un d\'autre : ' + esc(pendingConflictLabels.join(', ')) + '. Vos modifications restent à l\'écran, rien n\'a été écrasé.</div><button type="button" id="conflict-resolve-btn" style="padding:6px 12px; border-radius:8px; border:1px solid #B08D57; background:#FFFEFB; cursor:pointer; font-family:inherit;">Résoudre</button></div>';
       el.style.display = 'block';
       document.getElementById('conflict-resolve-btn').addEventListener('click', () => save());
     } else if (kind === 'saved') {
@@ -565,6 +565,7 @@ html, body {
   let conflictModalOpen = false;
   let conflictPending = false;
   let lastSaveConflict = false;
+  let pendingConflictLabels = [];
 
   // Version "comparable" d'un élément : sans les documents générés automatiquement par le
   // serveur ni l'historique des générations (le backend les écrit lui-même et les remet si besoin).
@@ -696,6 +697,7 @@ html, body {
         if (!choice) {
           conflictPending = true;
           lastSaveConflict = true;
+          pendingConflictLabels = conflicts.map(c => (c.kind === 'sci' ? 'SCI ' : 'bien ') + c.label);
           showAuthBanner('conflict');
           const flag = document.getElementById('save-flag');
           if (flag) { flag.textContent = 'Non enregistré — conflit à résoudre'; flag.style.color = '#D2543B'; flag.style.fontWeight = '700'; }
