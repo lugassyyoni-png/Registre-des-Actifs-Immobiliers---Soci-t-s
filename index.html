@@ -265,6 +265,8 @@ html, body {
 #sci-app .add-menu { display: none; }
 #sci-app .add-menu.open { display: block; }
 #sci-app .add-menu .add-sci, #sci-app .add-menu .add-opt { margin: 4px 12px 0 24px; width: calc(100% - 36px); color: #1C2333; border-style: solid; background: #FFFEFB; }
+#sci-app .add-sub { margin: 8px 12px 0 24px; font: 11px -apple-system, sans-serif; color: #948B72; }
+#sci-app .add-menu .add-sub + .add-opt { margin-top: 3px; }
 #sci-app .sidebar-legend { margin: 18px 12px 6px; padding-top: 10px; border-top: 1px solid #E5DCC4; }
 #sci-app .sci-group-head {
   display: flex; justify-content: space-between; align-items: center;
@@ -3277,7 +3279,8 @@ html, body {
     indexHtml += `<button type="button" class="add-item" id="add-toggle" aria-expanded="${addMenuOpen ? 'true' : 'false'}">+ Ajouter</button>
       <div class="add-menu ${addMenuOpen ? 'open' : ''}">
         <button type="button" class="add-sci" id="add-sci">Une SCI</button>
-        ${scis.length ? '<button type="button" class="add-item add-opt" id="add-prop">Un bien</button>' : ''}
+        ${scis.length === 1 ? '<button type="button" class="add-item add-opt" id="add-prop">Un bien</button>' : ''}
+        ${scis.length > 1 ? `<div class="add-sub">Un bien dans…</div>${scis.map(sc => `<button type="button" class="add-item add-opt" data-add-prop-sci="${esc(sc.id)}">${esc(sc.nom)}</button>`).join('')}<button type="button" id="add-prop" tabindex="-1" aria-hidden="true" style="display:none"></button>` : ''}
       </div>`;
     indexHtml += `
     <div class="sidebar-legend">
@@ -3587,11 +3590,9 @@ const menuToggle = document.getElementById('menu-toggle');
     });
 
     const addPropBtn = document.getElementById('add-prop');
-    if (addPropBtn) addPropBtn.addEventListener('click', () => {
+    const createProp = (targetSci) => {
       addMenuOpen = false;
-      let targetSci = scis[0].id;
-      if (viewMode === 'sci' && selectedSciId) targetSci = selectedSciId;
-      else if (viewMode === 'detail' && p) targetSci = p.sci_id;
+      mobileSidebarOpen = false;
       const np = blankProp(targetSci);
       properties.push(np);
       touchedPropertyIds.add(np.id);
@@ -3601,7 +3602,16 @@ const menuToggle = document.getElementById('menu-toggle');
       openTab = 'identification';
       scheduleSave();
       render();
+    };
+    // Bouton direct (une seule SCI, ou ouverture depuis une page vide) : SCI du contexte
+    if (addPropBtn) addPropBtn.addEventListener('click', () => {
+      let targetSci = scis[0].id;
+      if (viewMode === 'sci' && selectedSciId) targetSci = selectedSciId;
+      else if (viewMode === 'detail' && p) targetSci = p.sci_id;
+      createProp(targetSci);
     });
+    // Plusieurs SCI : on choisit la SCI du nouveau bien dans le menu « + Ajouter »
+    app.querySelectorAll('[data-add-prop-sci]').forEach(el => el.addEventListener('click', () => createProp(el.dataset.addPropSci)));
 
     if (viewMode === 'sci' && sci) {
       app.querySelectorAll('[data-sf]').forEach(el => {
