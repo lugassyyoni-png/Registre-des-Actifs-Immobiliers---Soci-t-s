@@ -241,7 +241,7 @@ html, body {
 #sci-app .masthead .sub { font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 12px; color: #C8B98A; margin-top: 4px; }
 #sci-app .alert-pill {
   font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600;
-  background: #E7B33A; color: #4A3708; padding: 4px 10px; border-radius: 20px;
+  background: #E7B33A; color: #4A3708; padding: 4px 10px; border-radius: 20px; white-space: nowrap;
 }
 #sci-app .body { display: flex; min-height: calc(100vh - 76px); }
 #sci-app .index { width: 250px; border-right: 1px solid #DCD2B8; padding: 10px 0; background: #F5EFE0; }
@@ -551,7 +551,7 @@ html, body {
   #sci-app .sidebar-legend span { display: inline-flex; align-items: center; gap: 4px; }
   #sci-app .sidebar-legend .ldot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
   #sci-app .incomplete-tag { font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; color: #B08D57; text-transform: uppercase; letter-spacing: 0.3px; }
-  #sci-app .masthead-actions { display: flex; align-items: center; gap: 10px; }
+  #sci-app .masthead-actions { display: flex; align-items: center; gap: 10px; margin-right: 300px; }
   #sci-app .menu-toggle {
     display: none; font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 12.5px; font-weight: 600;
     background: transparent; color: #FBF7EE; border: 1px solid #57607A; border-radius: 8px; padding: 7px 12px; cursor: pointer;
@@ -2838,7 +2838,15 @@ html, body {
   // Texte court des alertes de la Vue d'ensemble : titre, bien en plus petit dessous, délai à droite
   function ovAlertHtml(o){
     if (!o) return '';
-    return `<span class="ov2-at"><b>${o.t}</b><small>${o.s}</small></span>${o.d ? `<span class="ov2-ad"${o.dt ? ` title="${esc(o.dt)}"` : ''}>${o.d}</span>` : ''}`;
+    return `<span class="ov2-at"><b>${o.t}</b>${o.s ? `<small>${o.s}</small>` : ''}</span>${o.d ? `<span class="ov2-ad"${o.dt ? ` title="${esc(o.dt)}"` : ''}>${o.d}</span>` : ''}`;
+  }
+  // Même format court sur une fiche : l'adresse du bien est déjà dans le titre, on ne la répète pas
+  function ovAlertHtmlFiche(o, p){
+    if (!o) return '';
+    const addr = esc(propLabel(p));
+    let sub = String(o.s || '');
+    if (sub.indexOf(addr) === 0) sub = sub.slice(addr.length).replace(/^ · /, '');
+    return ovAlertHtml(Object.assign({}, o, { s: sub }));
   }
   function ovFromAlert(a){
     const dFr = a.date ? new Date(a.date).toLocaleDateString('fr-FR') : '';
@@ -3331,9 +3339,9 @@ html, body {
 
       const propAlerts = getAlerts([p]);
       const propLoyerAlerts = getLoyerAlerts([p]);
-      const bannerHtml = propLoyerAlerts.map(a => `<div class="alert-row urgent"${alertAttrs(a)}>${a.text}</div>`).join('')
-        + getCreditAlerts([p]).map(a => `<div class="alert-row ${a.urgent?'urgent':''}"${alertAttrs(a)}>${a.text}</div>`).join('')
-        + propAlerts.map(a => `<div class="alert-row ${a.days<=7?'urgent':''}"${alertAttrs(a)}>${alertText(a)}</div>`).join('');
+      const bannerHtml = propLoyerAlerts.map(a => `<div class="alert-row urgent"${alertAttrs(a)}>${ovAlertHtmlFiche(a.ov, p)}</div>`).join('')
+        + getCreditAlerts([p]).map(a => `<div class="alert-row ${a.urgent?'urgent':''}"${alertAttrs(a)}>${ovAlertHtmlFiche(a.ov, p)}</div>`).join('')
+        + propAlerts.map(a => `<div class="alert-row ${a.days<=7?'urgent':''}"${alertAttrs(a)}>${ovAlertHtmlFiche(ovFromAlert(a), p)}</div>`).join('');
       const alertBanner = bannerHtml ? `<div class="alert-banner">${bannerHtml}</div>` : '';
       const incompleteBanner = incompleteBannerHtml(p);
       const fraisWarn = propFacts(p).missKeys.includes('frais') ? ' <span class="frais-warn" title="Frais d\'agence ou de notaire non renseignés (mettre 0 si aucun) : le chiffre est incomplet">⚠ frais manquants</span>' : '';
@@ -4635,7 +4643,7 @@ const menuToggle = document.getElementById('menu-toggle');
         background: #FFFEFB; color: #1C2333; min-height: 40px; max-height: 140px; }
       #ai-send { background: #B08D57; color: #fff; border: none; border-radius: 10px; padding: 10px 14px; font-size: 13px; cursor: pointer; }
       #ai-send:disabled { background: #CFC3A6; }
-      @media (max-width: 600px) { #ai-panel { width: 100vw; } #ai-fab { top: 88px; right: 12px; height: 36px; font-size: 12.5px; padding: 0 12px 0 10px; }
+      @media (max-width: 600px) { #sci-app .masthead-actions { flex-wrap: wrap; margin-right: 0; max-width: calc(100% - 200px); } #ai-panel { width: 100vw; } #ai-fab { top: 88px; right: 12px; height: 36px; font-size: 12.5px; padding: 0 12px 0 10px; }
         #ai-fab .ai-lbl-long { display: none; } #ai-fab .ai-lbl-court { display: inline; } #ai-tip { top: 132px; right: 12px; width: calc(100vw - 24px); max-width: 300px; } }
     `;
     document.head.appendChild(style);
