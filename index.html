@@ -1882,12 +1882,8 @@ html, body {
     return `<div class="rest-box">
       <div class="rest-title">Restant à rembourser <span class="rest-date">au ${r.today.toLocaleDateString('fr-FR')}</span></div>
       <div class="rest-line">
-        <div class="rest-label">Capital restant dû à ce jour</div>
-        <div class="rest-main">${r.capital === null ? '—' : eur(r.capital)}</div>
-      </div>
-      <div class="rest-line rest-line2">
         <div class="rest-label">Total restant à payer, intérêts compris</div>
-        <div class="rest-sub">${eur(r.total)}</div>
+        <div class="rest-main">${eur(r.total)}</div>
         <div class="rest-note">dont ${eur(r.interets)} d'intérêts · ${r.nbRestantes} échéance${r.nbRestantes > 1 ? 's' : ''} à venir</div>
       </div>
       <div class="rest-note rest-foot">Calculé d'après le tableau d'amortissement : les échéances dont la date est passée sont comptées comme réglées.</div>
