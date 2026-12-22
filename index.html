@@ -72,6 +72,7 @@
   .manque-note { font-family:-apple-system,Helvetica,Arial,sans-serif; margin-top:6px; font-size:12.5px; color:#8a3324; line-height:1.5; }
   .manque-note a { color:#8a3324; font-weight:600; text-decoration:underline; }
   .goto-flash { outline:2px solid #C9711F !important; outline-offset:2px; border-radius:6px; background:#FBEAD3 !important; transition:background .3s; }
+#sci-app .frais-warn { display:block; margin-top:2px; font-size:11px; font-weight:500; color:#9A5B12; font-family:inherit; }
 </style>
 <div id="auth-banner" aria-live="polite"></div>
 <div id="sci-app" style="display:none;"></div>
@@ -3227,6 +3228,7 @@ html, body {
         + propAlerts.map(a => `<div class="alert-row ${a.days<=7?'urgent':''}"${alertAttrs(a)}>${alertText(a)}</div>`).join('');
       const alertBanner = bannerHtml ? `<div class="alert-banner">${bannerHtml}</div>` : '';
       const incompleteBanner = incompleteBannerHtml(p);
+      const fraisWarn = propFacts(p).missKeys.includes('frais') ? ' <span class="frais-warn" title="Frais d\'agence ou de notaire non renseignés (mettre 0 si aucun) : le chiffre est incomplet">⚠ frais manquants</span>' : '';
 
       const tabsHtml = TABS.map(t => `<button class="tab-btn ${openTab===t.id?'active':''}" style="--tab-color:${t.color}" data-tab="${t.id}"><span class="icon">${ICONS[t.id]}</span>${t.label}</button>`).join('');
       const panel = openTab ? `<div class="panel">${panelHtml(p, openTab)}</div>` : '';
@@ -3240,7 +3242,7 @@ html, body {
         <div class="overview">
           <div class="ov-item"><div class="ov-label">Prix d'achat (coût total)</div><div class="ov-value">${(() => {
             const cout = (parseNum(p.prix_achat)||0) + (parseNum(p.frais_agence)||0) + (parseNum(p.frais_notaire)||0);
-            return cout ? formatMoney(cout) : '—';
+            return cout ? formatMoney(cout) + fraisWarn : '—';
           })()}</div></div>
           <div class="ov-item"><div class="ov-label">Valeur estimée</div><div class="ov-value">${formatMoney(p.valeur)}</div></div>
           <div class="ov-item"><div class="ov-label">Locataire</div><div class="ov-value">${esc(p.locataire_nom)||'—'}</div></div>
@@ -3257,7 +3259,7 @@ html, body {
             if (!cout || !l) return '—';
             const pct = l/cout*100;
             const color = pct >= 6 ? '#2E6B48' : (pct >= 4 ? '#C9711F' : '#D2543B');
-            return `<span style="color:${color};">${pct.toLocaleString('fr-FR',{maximumFractionDigits:1})} %</span>`;
+            return `<span style="color:${color};">${pct.toLocaleString('fr-FR',{maximumFractionDigits:1})} %</span>` + fraisWarn;
           })()}</div></div>
           <div class="ov-item"><div class="ov-label">Statut de paiement</div><div class="ov-value badge"><span class="dot ${statusDot(computePaymentStatus(p).key)}"></span>${computePaymentStatus(p).label}</div></div>
           <div class="ov-item"><div class="ov-label">Cash-flow théorique</div><div class="ov-value">${(() => {
