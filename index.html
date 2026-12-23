@@ -388,6 +388,7 @@ html, body {
 #sci-app .bl-grid2 > .bl-card { margin-bottom: 0; }
 #sci-app .bl-ent { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 18px; }
 #sci-app .bl-g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; align-items: end; }
+#sci-app .bl-id3 { display: grid; grid-template-columns: 1fr 2fr 2fr; gap: 12px; }
 #sci-app .bl-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 #sci-app .bl-bar { height: 10px; background: #EFE6CF; border-radius: 6px; margin-top: 14px; overflow: hidden; }
 #sci-app .bl-bar > div { height: 10px; background: #B08D57; border-radius: 6px; }
@@ -413,6 +414,9 @@ html, body {
   #sci-app .bl-ent { grid-template-columns: 1fr 1fr; }
   #sci-app .bl-g3 { grid-template-columns: 1fr; }
   #sci-app .bl-g2 { grid-template-columns: 1fr; }
+  #sci-app .bl-id3 { grid-template-columns: 1fr 1fr; }
+  #sci-app .bl-id3 > div:last-child { grid-column: 1 / -1; }
+  #sci-app .bl-g3[style*='auto'] { grid-template-columns: 1fr !important; }
   #sci-app .bl-gc { grid-template-columns: 1fr !important; }
   #sci-app .bl-big { font-size: 22px; }
   #sci-app .bl-in { font-size: 16px; }
@@ -2180,6 +2184,69 @@ html, body {
     return tabHeader() + parts.join('');
   }
 
+
+  // ----- Onglet « Identification » -----
+  function identCout(p){ return (parseNum(p.prix_achat)||0) + (parseNum(p.frais_agence)||0) + (parseNum(p.frais_notaire)||0); }
+  function identEcartHtml(p){
+    const cout = identCout(p), val = parseNum(p.valeur);
+    if (!cout || val === null) return '';
+    const d = val - cout, pct = d / cout * 100;
+    const sign = d >= 0 ? '+' : '\u2212';
+    const abs = Math.abs(d).toLocaleString('fr-FR', { maximumFractionDigits: 0 });
+    const pc = Math.abs(pct).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return `<span class="bl-badge ${d >= 0 ? 'ok' : ''}" style="${d < 0 ? 'background:#FBEAD3; color:#9A5412;' : ''}">${sign} ${abs}\u00A0€ (${sign} ${pc}\u00A0%)</span>`;
+  }
+  function identPanel(p){
+    const blank = k => !String(p[k]==null?'':p[k]).trim();
+    if (tabEditMode) {
+      const eur = (key, label, ph) => `<div class="bl-f"><div class="bl-l">${label}</div><input class="bl-in eur" data-f="${key}" value="${esc(p[key])}" ${ph?`placeholder="${esc(ph)}"`:''}><span class="bl-u">€</span></div>`;
+      const t = p.frais_agence_type || '';
+      return tabHeader() + `
+        <div class="bl-card"><div class="bl-t">Localisation</div>
+          <div class="bl-l">Adresse</div><input class="bl-in" data-f="adresse" value="${esc(p.adresse)}" placeholder="ex. 132 rue du Général de Gaulle">
+          <div class="bl-id3" style="margin-top:12px;">
+            <div><div class="bl-l">Code postal</div><input class="bl-in" data-f="code_postal" value="${esc(p.code_postal)}" placeholder="ex. 94130"></div>
+            <div><div class="bl-l">Ville</div><input class="bl-in" data-f="ville" value="${esc(p.ville)}"></div>
+            <div><div class="bl-l">SCI</div><select class="bl-in" data-f="sci_id">${scis.map(s=>`<option value="${esc(s.id)}" ${String(p.sci_id)===String(s.id)?'selected':''}>${esc(s.nom)}</option>`).join('')}</select></div>
+          </div>
+        </div>
+        <div class="bl-card"><div class="bl-t">Acquisition</div>
+          <div class="bl-g3" style="align-items:start;">
+            ${eur('prix_achat', "Prix d'achat", 'ex. 400 000')}
+            <div><div class="bl-l">Date d'acquisition</div><input class="bl-in" type="date" data-f="date_acquisition" value="${esc(p.date_acquisition)}"></div>
+            ${eur('valeur', 'Valeur estimée', 'ex. 450 000')}
+          </div>
+          <div class="bl-g3" style="margin-top:12px; grid-template-columns:1fr auto 1fr;">
+            ${eur('frais_agence', "Frais d'agence", 'ex. 20 000')}
+            <div class="bl-seg" data-seg="frais_agence_type">${[['TTC','TTC'],['HT','HT']].map(([v,l])=>`<button type="button" data-seg-val="${v}" class="${t===v?'on':''}">${l}</button>`).join('')}</div>
+            ${eur('frais_notaire', 'Frais de notaire', 'ex. 30 000')}
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:13.5px; margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">Coût total (calculé)</span><b id="id-cout">${identCout(p) ? formatMoney(identCout(p)) : '—'}</b></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px; margin-top:8px;"><span style="color:#6E6650;">Écart avec la valeur estimée (calculé)</span><span id="id-ecart">${identEcartHtml(p)}</span></div>
+        </div>`;
+    }
+    const miss = [];
+    if (blank('adresse')) miss.push('Adresse'); if (blank('code_postal')) miss.push('Code postal'); if (blank('ville')) miss.push('Ville');
+    if (blank('prix_achat')) miss.push("Prix d'achat"); if (blank('date_acquisition')) miss.push("Date d'acquisition");
+    if (blank('frais_agence')) miss.push("Frais d'agence"); if (blank('frais_notaire')) miss.push('Frais de notaire'); if (blank('valeur')) miss.push('Valeur estimée');
+    const parts = [];
+    const hasAcq = !blank('prix_achat') || !blank('date_acquisition') || !blank('frais_agence') || !blank('frais_notaire');
+    const ecart = identEcartHtml(p);
+    if (hasAcq || ecart) {
+      const prix = !blank('prix_achat');
+      parts.push(`<div class="bl-card"><div class="bl-t">Acquisition</div>
+        ${prix ? `<div><span class="bl-big">${bailMoneyHtml(p.prix_achat)}</span> <span style="font-size:13px; color:#948B72;">prix d'achat</span></div>` : ''}
+        ${!blank('date_acquisition') ? `<div style="font-size:13px; color:#6E6650; margin-top:2px;">acquis le ${bailFmtIso(p.date_acquisition) || esc(p.date_acquisition)}</div>` : ''}
+        ${!blank('frais_agence') ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">+ Frais d'agence ${p.frais_agence_type ? `<span style="color:#948B72;">(${esc(p.frais_agence_type)})</span>` : ''}</span><b>${bailMoneyHtml(p.frais_agence)}</b></div>` : ''}
+        ${!blank('frais_notaire') ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:6px;"><span style="color:#6E6650;">+ Frais de notaire</span><b>${bailMoneyHtml(p.frais_notaire)}</b></div>` : ''}
+        ${identCout(p) ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">Coût total <span style="color:#948B72;">(calculé)</span></span><b>${formatMoney(identCout(p))}</b></div>` : ''}
+        ${ecart ? `<div style="display:flex; justify-content:space-between; align-items:center; font-size:14px; margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">Écart avec la valeur estimée</span>${ecart}</div>` : ''}
+      </div>`);
+    }
+    if (miss.length) parts.push(`<div class="bl-card bl-todo"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;"><b style="font-size:14px;">${miss.length} information${miss.length>1?'s':''} à compléter</b><button id="bail-complete-btn" class="sans" style="border:1px solid #D9C98F; background:#FFFEFB; color:#1C2333; font-size:12px; padding:6px 12px; cursor:pointer; border-radius:8px;">Compléter</button></div>${miss.map(m=>`<span class="bl-chip">${esc(m)}</span>`).join('')}</div>`);
+    return tabHeader() + parts.join('');
+  }
+
   function fieldsPanel(p, fields){
     const normalFields = fields.filter(f=>f.type!=='textarea');
     const textFields = fields.filter(f=>f.type==='textarea');
@@ -2703,19 +2770,7 @@ html, body {
   }
 
   function panelHtml(p, tab){
-    if (tab === 'identification') {
-      return fieldsPanel(p, [
-        { key: 'adresse', label: 'Adresse', placeholder: 'ex. 132 rue du Général de Gaulle' },
-        { key: 'code_postal', label: 'Code postal', placeholder: 'ex. 94130' },
-        { key: 'ville', label: 'Ville' },
-        { key: 'sci_id', label: 'SCI porteuse', type: 'select', options: scis.map(s=>[s.id, s.nom]) },
-        { key: 'prix_achat', label: "Prix d'achat", placeholder: 'ex. 400 000', format: formatMoney },
-        { key: 'date_acquisition', label: "Date d'acquisition", type: 'date' },
-        { key: 'frais_agence', typeKey: 'frais_agence_type', label: "Frais d'agence", type: 'money_type', placeholder: 'ex. 20 000' },
-        { key: 'frais_notaire', label: 'Frais de notaire', placeholder: 'ex. 30 000', format: formatMoney },
-        { key: 'valeur', label: 'Valeur estimée', placeholder: 'ex. 450 000', format: formatMoney }
-      ]);
-    }
+    if (tab === 'identification') return identPanel(p);
     if (tab === 'financement') {
       const sansField = { key: 'sans_credit', label: 'Crédit', type: 'checkbox', checkboxLabel: 'Sans crédit (bien payé comptant)' };
       if (p.sans_credit) {
@@ -4113,6 +4168,18 @@ const menuToggle = document.getElementById('menu-toggle');
 
       const bailCompleteBtn = document.getElementById('bail-complete-btn');
       if (bailCompleteBtn) bailCompleteBtn.addEventListener('click', () => { tabEditMode = true; render(); });
+      if (openTab === 'identification' && tabEditMode) {
+        const refreshIdent = () => {
+          const c = document.getElementById('id-cout'); if (c) c.textContent = identCout(p) ? formatMoney(identCout(p)).replace(/<[^>]*>/g,'') : '—';
+          const e = document.getElementById('id-ecart'); if (e) e.innerHTML = identEcartHtml(p);
+        };
+        app.querySelectorAll('[data-f]').forEach(el => { el.addEventListener('input', refreshIdent); el.addEventListener('change', refreshIdent); });
+        app.querySelectorAll('.bl-seg').forEach(g => g.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+          const key = g.dataset.seg, v = b.dataset.segVal;
+          p[key] = (p[key] === v) ? '' : v;
+          save(); render();
+        })));
+      }
       if (openTab === 'bail' && tabEditMode) {
         const refreshBailCalc = () => {
           const st = bailState(p);
