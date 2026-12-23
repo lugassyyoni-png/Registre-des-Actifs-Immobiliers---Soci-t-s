@@ -239,6 +239,15 @@ html, body {
 }
 #sci-app .masthead h1 { font-family: 'Fraunces', Georgia, serif; font-size: 26px; font-weight: 500; margin: 0; letter-spacing: 0.2px; }
 #sci-app .masthead .sub { font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 12px; color: #C8B98A; margin-top: 4px; }
+#sci-app .assoc-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+#sci-app .assoc-row .assoc-nom { flex: 1; min-width: 0; }
+#sci-app .assoc-row .assoc-pct { width: 70px; text-align: right; }
+#sci-app .assoc-sym { color: #948B72; font-size: 13px; }
+#sci-app .assoc-del { border: none; background: none; color: #948B72; font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 8px; border-radius: 6px; }
+#sci-app .assoc-del:hover { background: #F0E6CF; color: #8A2E1F; }
+#sci-app .assoc-add { font-size: 12.5px; padding: 6px 12px; border-radius: 8px; border: 1px dashed #B9AD8D; background: transparent; color: #6E6650; cursor: pointer; }
+#sci-app .assoc-add:hover { border-color: #1C2333; color: #1C2333; }
+#sci-app .assoc-total { margin-top: 6px; font-size: 12px; color: #2F6B45; } #sci-app .assoc-total.warn { color: #8A5A12; }
 #sci-app .alert-pill {
   font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600;
   background: #E7B33A; color: #4A3708; padding: 4px 10px; border-radius: 20px; white-space: nowrap;
@@ -1465,6 +1474,28 @@ html, body {
       gerant: gerants.join(', '),
       date_creation: /^\d{4}-\d{2}-\d{2}$/.test(x.date_creation || '') ? x.date_creation : ''
     };
+  }
+  // ---- Associés d'une SCI : une ligne par associé, nom + pourcentage (stocké en texte « Nom — 50 % ») ----
+  function parseAssocies(txt){
+    return String(txt || '').split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
+      const m = l.match(/(\d+(?:[.,]\d+)?)\s*%/);
+      let nom = l.replace(/\([^)]*\)/g, ' ').replace(/(\d+(?:[.,]\d+)?)\s*%/, ' ').replace(/\s+[—–-]\s+/g, ' ').replace(/[:;,\s]+$/, '').replace(/^[\s•\-–—*]+/, '').replace(/\s{2,}/g, ' ').trim();
+      return { nom: nom || l, pct: m ? m[1].replace('.', ',') : '' };
+    });
+  }
+  function assocRowHtml(a){
+    return `<div class="assoc-row"><input class="assoc-nom" placeholder="Nom de l'associé" value="${esc(a.nom)}"><input class="assoc-pct" inputmode="decimal" placeholder="%" value="${esc(a.pct)}" maxlength="6"><span class="assoc-sym">%</span><button type="button" class="assoc-del" title="Retirer cet associé" aria-label="Retirer cet associé">×</button></div>`;
+  }
+  function assocEditorHtml(txt){
+    const rows = parseAssocies(txt); if (!rows.length) rows.push({ nom: '', pct: '' });
+    return `<div id="assoc-rows">${rows.map(assocRowHtml).join('')}</div><button type="button" class="sans assoc-add" id="assoc-add">+ Ajouter un associé</button><div class="assoc-total" id="assoc-total"></div>`;
+  }
+  function assocTotalInfo(rows){
+    const vals = rows.filter(r => String(r.pct).trim() !== '').map(r => parseFloat(String(r.pct).replace(',', '.')));
+    if (!vals.length) return { txt: '', ok: true };
+    const t = Math.round(vals.reduce((a, b) => a + (isNaN(b) ? 0 : b), 0) * 100) / 100;
+    const f = String(t).replace('.', ',');
+    return Math.abs(t - 100) < 0.01 ? { txt: 'Total ' + f + ' % ✓', ok: true } : { txt: 'Total ' + f + ' % — la somme doit faire 100 %', ok: false };
   }
   // Le nom d'un bien est toujours son adresse (adresse, code postal ville), jamais un nom saisi
   function propLabel(p){
@@ -3054,7 +3085,7 @@ html, body {
       <div class="row"><div class="k">Date de création</div><div class="v"><input type="date" data-sf="date_creation" value="${esc(sci.date_creation)}"></div></div>
       <div class="row"><div class="k">Email d'envoi (alias Gmail)</div><div class="v"><input data-sf="email_envoi" value="${esc(sci.email_envoi)}" placeholder="ex. contact@sci-xxx.fr"></div></div>
       <div class="row"><div class="k">Emails en copie (CC)</div><div class="v"><input data-sf="email_cc" value="${esc(sci.email_cc)}" placeholder="ex. kevin@..., benjamin@..."></div></div>
-      <div class="row"><div class="k">Associés</div><div class="v"><textarea data-sf="associes">${esc(sci.associes)}</textarea></div></div>
+      <div class="row"><div class="k">Associés</div><div class="v">${assocEditorHtml(sci.associes)}</div></div>
       <div class="row"><div class="k">Notes</div><div class="v"><textarea data-sf="notes" placeholder="Notes libres sur la SCI">${esc(sci.notes)}</textarea></div></div>
     ` : `
       <div class="id-card">
@@ -3066,7 +3097,7 @@ html, body {
         <div class="id-field"><div class="id-label">Emails en copie</div><div class="id-value">${esc(sci.email_cc)||'—'}</div></div>
       </div>
       ${sectionHeader('Associés')}
-      <div class="id-text">${esc(sci.associes)||'—'}</div>
+      <div class="id-text">${esc(sci.associes)||'<span style="color:#948B72">Aucun associé saisi. Cliquez sur « Modifier » pour les ajouter (un par ligne, avec leurs parts).</span>'}</div>
       ${sectionHeader('Notes')}
       <div class="id-text">${esc(sci.notes)||'—'}</div>
     `;
@@ -3650,10 +3681,10 @@ const menuToggle = document.getElementById('menu-toggle');
       const ns = { id: uid('sci'), nom: info ? info.nom : saisie, siren: info ? info.siren : '', adresse_siege: info ? info.adresse_siege : '', gerant: info ? info.gerant : '', date_creation: info ? info.date_creation : '', associes: '', notes: '', email_envoi: '', email_cc: '' };
       scis.push(ns);
       touchedSciIds.add(ns.id);
-      if (info) { selectedSciId = ns.id; selectedId = null; viewMode = 'sci'; }
+      if (info) { selectedSciId = ns.id; selectedId = null; viewMode = 'sci'; sciEditMode = true; }
       save();
       render();
-      if (info) uiToast('SCI créée : ' + rempli + ' champs remplis depuis Pappers. Complétez les associés et les e-mails.', 'ok');
+      if (info) { uiToast('SCI créée : ' + rempli + ' champs remplis depuis Pappers. Il reste les associés à saisir.', 'ok'); setTimeout(() => { const t = document.querySelector('.assoc-nom'); if (t) { t.focus(); t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 150); }
     });
 
     const addPropBtn = document.getElementById('add-prop');
@@ -3685,6 +3716,22 @@ const menuToggle = document.getElementById('menu-toggle');
         el.addEventListener('input', () => { sci[el.dataset.sf] = el.value; scheduleSave(); });
         el.addEventListener('blur', () => { save(); });
       });
+      const assocBox = document.getElementById('assoc-rows');
+      if (assocBox) {
+        const collect = () => [...assocBox.querySelectorAll('.assoc-row')].map(r => ({ nom: r.querySelector('.assoc-nom').value.trim(), pct: r.querySelector('.assoc-pct').value.trim() }));
+        const refreshTotal = () => { const t = document.getElementById('assoc-total'); const i = assocTotalInfo(collect()); t.textContent = i.txt; t.classList.toggle('warn', !i.ok); };
+        const commit = () => { sci.associes = collect().filter(r => r.nom).map(r => r.nom + (r.pct ? ' — ' + r.pct + ' %' : '')).join('\n'); refreshTotal(); scheduleSave(); };
+        refreshTotal();
+        assocBox.addEventListener('input', commit);
+        assocBox.addEventListener('blur', () => save(), true);
+        assocBox.addEventListener('click', ev => {
+          const del = ev.target.closest('.assoc-del'); if (!del) return;
+          const row = del.closest('.assoc-row');
+          if (assocBox.querySelectorAll('.assoc-row').length > 1) row.remove(); else { row.querySelector('.assoc-nom').value = ''; row.querySelector('.assoc-pct').value = ''; }
+          commit();
+        });
+        document.getElementById('assoc-add').addEventListener('click', () => { assocBox.insertAdjacentHTML('beforeend', assocRowHtml({ nom: '', pct: '' })); assocBox.lastElementChild.querySelector('.assoc-nom').focus(); });
+      }
       const saveSciBtn = document.getElementById('save-sci-btn');
       if (saveSciBtn) saveSciBtn.addEventListener('click', save);
 
