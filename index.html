@@ -704,6 +704,7 @@ html, body {
         if (o.kind === 'copy') inp.readOnly = true;
         if (o.inputMode) inp.inputMode = o.inputMode;
         if (o.maxLength) inp.maxLength = o.maxLength;
+        if (o.placeholder) inp.placeholder = o.placeholder;
         box.appendChild(inp);
         err = document.createElement('div'); err.className = 'ui-err'; err.setAttribute('role', 'alert'); box.appendChild(err);
       }
@@ -1435,6 +1436,35 @@ html, body {
       if (i > 0 && small.indexOf(w) !== -1 && !/^[^a-zà-ÿ]*$/.test(prev) && !/(^|\s)[^\s]*['’]$/.test(prev) || (w === 'bis' || w === 'ter')) return w;
       return w.charAt(0).toUpperCase() + w.slice(1);
     });
+  }
+  // ---- Création d'une SCI depuis un lien Pappers (ou un SIREN) : annuaire public des entreprises, sans clé ----
+  function sirenFromText(txt){
+    const t = String(txt || '').split(/[?#]/)[0].replace(/(\d)[ .\u00a0](?=\d)/g, '$1');
+    const m = t.match(/\d{9,14}/);
+    return m ? m[0].slice(0, 9) : '';
+  }
+  function fmtSiren(s){ return String(s).replace(/(\d{3})(?=\d)/g, '$1 ').trim(); }
+  async function fetchSciFromRegistry(siren){
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 10000);
+    let r;
+    try { r = await fetch('https://recherche-entreprises.api.gouv.fr/search?q=' + siren + '&per_page=5', { signal: ctl.signal }); }
+    finally { clearTimeout(to); }
+    if (!r.ok) throw new Error('http_' + r.status);
+    const j = await r.json();
+    const x = (j.results || []).find(e => String(e.siren) === siren);
+    if (!x) return null;
+    const gerants = (x.dirigeants || []).filter(d => /g[ée]rant/i.test(d.qualite || '')).map(d => {
+      if (d.denomination) return d.denomination;
+      const pre = String(d.prenoms || '').split(/[ ,]+/)[0];
+      return [fmtCaps(pre), fmtCaps(String(d.nom || '').replace(/\s*\(.*\)\s*$/, ''))].filter(Boolean).join(' ');
+    });
+    return {
+      nom: x.nom_complet || x.nom_raison_sociale || '',
+      siren: fmtSiren(siren),
+      adresse_siege: fmtCaps((x.siege && x.siege.adresse) || ''),
+      gerant: gerants.join(', '),
+      date_creation: /^\d{4}-\d{2}-\d{2}$/.test(x.date_creation || '') ? x.date_creation : ''
+    };
   }
   // Le nom d'un bien est toujours son adresse (adresse, code postal ville), jamais un nom saisi
   function propLabel(p){
@@ -3605,13 +3635,25 @@ const menuToggle = document.getElementById('menu-toggle');
     const addSciBtn = document.getElementById('add-sci');
     if (addSciBtn) addSciBtn.addEventListener('click', async () => {
       addMenuOpen = false; addMenuStep = ''; render();
-      const nom = await uiPrompt({ title: 'Nouvelle SCI', label: 'Nom de la nouvelle SCI', confirmLabel: 'Créer', validate: v => v.trim() ? '' : 'Saisissez un nom.' });
-      if (!nom) return;
-      const ns = { id: uid('sci'), nom: nom, siren:'', adresse_siege:'', gerant:'', date_creation:'', associes: '', notes: '', email_envoi: '', email_cc: '' };
+      const saisie = await uiPrompt({ title: 'Nouvelle SCI', label: 'Lien Pappers de la SCI (ou son nom)', placeholder: 'https://www.pappers.fr/entreprise/…', confirmLabel: 'Créer', validate: v => v.trim() ? '' : 'Collez le lien Pappers de la SCI, ou saisissez son nom.' });
+      if (!saisie) return;
+      const siren = /^https?:\/\/|pappers|^[\d .\u00a0]{9,}$/i.test(saisie.trim()) ? sirenFromText(saisie) : '';
+      let info = null, rempli = 0;
+      if (siren) {
+        if (scis.some(x => String(x.siren || '').replace(/\D/g, '') === siren)) { await uiAlert({ title: 'SCI déjà présente', message: 'Une SCI avec ce SIREN existe déjà dans le registre.' }); return; }
+        uiToast('Lecture des informations de la SCI…', 'ok');
+        try { info = await fetchSciFromRegistry(siren); }
+        catch (e) { await uiAlert({ title: 'Lecture impossible', message: 'Je n’ai pas pu lire cette SCI (connexion ou service indisponible). Rien n’a été créé : réessayez dans un instant, ou saisissez seulement son nom.' }); return; }
+        if (!info) { await uiAlert({ title: 'SCI introuvable', message: 'Aucune entreprise ne correspond au SIREN ' + fmtSiren(siren) + '. Vérifiez le lien. Rien n’a été créé.' }); return; }
+        rempli = ['nom', 'siren', 'adresse_siege', 'gerant', 'date_creation'].filter(k => info[k]).length;
+      } else if (/^https?:\/\//i.test(saisie.trim())) { await uiAlert({ title: 'Lien non reconnu', message: 'Je ne trouve pas de SIREN dans ce lien. Collez le lien de la fiche Pappers de la SCI, ou saisissez son nom.' }); return; }
+      const ns = { id: uid('sci'), nom: info ? info.nom : saisie, siren: info ? info.siren : '', adresse_siege: info ? info.adresse_siege : '', gerant: info ? info.gerant : '', date_creation: info ? info.date_creation : '', associes: '', notes: '', email_envoi: '', email_cc: '' };
       scis.push(ns);
       touchedSciIds.add(ns.id);
+      if (info) { selectedSciId = ns.id; selectedId = null; viewMode = 'sci'; }
       save();
       render();
+      if (info) uiToast('SCI créée : ' + rempli + ' champs remplis depuis Pappers. Complétez les associés et les e-mails.', 'ok');
     });
 
     const addPropBtn = document.getElementById('add-prop');
