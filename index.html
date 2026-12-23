@@ -240,7 +240,11 @@ html, body {
 #sci-app .masthead h1 { font-family: 'Fraunces', Georgia, serif; font-size: 26px; font-weight: 500; margin: 0; letter-spacing: 0.2px; }
 #sci-app .masthead .sub { font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 12px; color: #C8B98A; margin-top: 4px; }
 #sci-app .assoc-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+#sci-app .assoc-row { flex-wrap: wrap; }
 #sci-app .assoc-row .assoc-nom { flex: 1; min-width: 0; }
+#sci-app .assoc-hold { flex: 0 0 100%; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #6E6650; margin: -2px 0 4px 2px; }
+#sci-app .assoc-hold label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+#sci-app .assoc-hold .assoc-holdnom { flex: 1; min-width: 0; }
 #sci-app .assoc-row .assoc-pct { width: 70px; text-align: right; }
 #sci-app .assoc-sym { color: #948B72; font-size: 13px; }
 #sci-app .assoc-del { border: none; background: none; color: #948B72; font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 8px; border-radius: 6px; }
@@ -1480,14 +1484,18 @@ html, body {
     return String(txt || '').split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
       const m = l.match(/(\d+(?:[.,]\d+)?)\s*%/);
       let nom = l.replace(/\([^)]*\)/g, ' ').replace(/(\d+(?:[.,]\d+)?)\s*%/, ' ').replace(/\s+[—–-]\s+/g, ' ').replace(/[:;,\s]+$/, '').replace(/^[\s•\-–—*]+/, '').replace(/\s{2,}/g, ' ').trim();
-      return { nom: nom || l, pct: m ? m[1].replace('.', ',') : '' };
+      let holding = null;
+      const v = nom.split(/\s+via\s+/i);
+      if (v.length === 2 && v[1].trim()) { nom = v[0].trim(); holding = v[1].trim(); }
+      return { nom: nom || l, holding, pct: m ? m[1].replace('.', ',') : '' };
     });
   }
   function assocRowHtml(a){
-    return `<div class="assoc-row"><input class="assoc-nom" placeholder="Nom de l'associé" value="${esc(a.nom)}"><input class="assoc-pct" inputmode="decimal" placeholder="%" value="${esc(a.pct)}" maxlength="6"><span class="assoc-sym">%</span><button type="button" class="assoc-del" title="Retirer cet associé" aria-label="Retirer cet associé">×</button></div>`;
+    const h = a.holding !== null && a.holding !== undefined;
+    return `<div class="assoc-row"><input class="assoc-nom" placeholder="${h ? 'Associé derrière la holding' : 'Nom de l\'associé'}" value="${esc(a.nom)}"><input class="assoc-pct" inputmode="decimal" placeholder="%" value="${esc(a.pct)}" maxlength="6"><span class="assoc-sym">%</span><button type="button" class="assoc-del" title="Retirer cet associé" aria-label="Retirer cet associé">×</button><div class="assoc-hold"><label><input type="checkbox" class="assoc-ish"${h ? ' checked' : ''}> Holding</label><input class="assoc-holdnom" placeholder="Nom de la holding" value="${esc(h ? a.holding : '')}"${h ? '' : ' style="display:none"'}></div></div>`;
   }
   function assocEditorHtml(txt){
-    const rows = parseAssocies(txt); if (!rows.length) rows.push({ nom: '', pct: '' });
+    const rows = parseAssocies(txt); if (!rows.length) rows.push({ nom: '', holding: null, pct: '' });
     return `<div id="assoc-rows">${rows.map(assocRowHtml).join('')}</div><button type="button" class="sans assoc-add" id="assoc-add">+ Ajouter un associé</button><div class="assoc-total" id="assoc-total"></div>`;
   }
   function assocTotalInfo(rows){
@@ -3718,19 +3726,27 @@ const menuToggle = document.getElementById('menu-toggle');
       });
       const assocBox = document.getElementById('assoc-rows');
       if (assocBox) {
-        const collect = () => [...assocBox.querySelectorAll('.assoc-row')].map(r => ({ nom: r.querySelector('.assoc-nom').value.trim(), pct: r.querySelector('.assoc-pct').value.trim() }));
+        const collect = () => [...assocBox.querySelectorAll('.assoc-row')].map(r => ({ nom: r.querySelector('.assoc-nom').value.trim(), holding: r.querySelector('.assoc-ish').checked ? r.querySelector('.assoc-holdnom').value.trim() : null, pct: r.querySelector('.assoc-pct').value.trim() }));
         const refreshTotal = () => { const t = document.getElementById('assoc-total'); const i = assocTotalInfo(collect()); t.textContent = i.txt; t.classList.toggle('warn', !i.ok); };
-        const commit = () => { sci.associes = collect().filter(r => r.nom).map(r => r.nom + (r.pct ? ' — ' + r.pct + ' %' : '')).join('\n'); refreshTotal(); scheduleSave(); };
+        const commit = () => { sci.associes = collect().filter(r => r.nom || r.holding).map(r => (r.holding ? (r.nom ? r.nom + ' via ' + r.holding : r.holding) : r.nom) + (r.pct ? ' — ' + r.pct + ' %' : '')).join('\n'); refreshTotal(); scheduleSave(); };
+        assocBox.addEventListener('change', ev => {
+          const cb = ev.target.closest('.assoc-ish'); if (!cb) return;
+          const row = cb.closest('.assoc-row'), hn = row.querySelector('.assoc-holdnom');
+          hn.style.display = cb.checked ? '' : 'none';
+          row.querySelector('.assoc-nom').placeholder = cb.checked ? 'Associé derrière la holding' : "Nom de l'associé";
+          if (cb.checked) hn.focus(); else hn.value = '';
+          commit();
+        });
         refreshTotal();
         assocBox.addEventListener('input', commit);
         assocBox.addEventListener('blur', () => save(), true);
         assocBox.addEventListener('click', ev => {
           const del = ev.target.closest('.assoc-del'); if (!del) return;
           const row = del.closest('.assoc-row');
-          if (assocBox.querySelectorAll('.assoc-row').length > 1) row.remove(); else { row.querySelector('.assoc-nom').value = ''; row.querySelector('.assoc-pct').value = ''; }
+          if (assocBox.querySelectorAll('.assoc-row').length > 1) row.remove(); else { row.querySelector('.assoc-nom').value = ''; row.querySelector('.assoc-pct').value = ''; row.querySelector('.assoc-ish').checked = false; row.querySelector('.assoc-holdnom').value = ''; row.querySelector('.assoc-holdnom').style.display = 'none'; }
           commit();
         });
-        document.getElementById('assoc-add').addEventListener('click', () => { assocBox.insertAdjacentHTML('beforeend', assocRowHtml({ nom: '', pct: '' })); assocBox.lastElementChild.querySelector('.assoc-nom').focus(); });
+        document.getElementById('assoc-add').addEventListener('click', () => { assocBox.insertAdjacentHTML('beforeend', assocRowHtml({ nom: '', holding: null, pct: '' })); assocBox.lastElementChild.querySelector('.assoc-nom').focus(); });
       }
       const saveSciBtn = document.getElementById('save-sci-btn');
       if (saveSciBtn) saveSciBtn.addEventListener('click', save);
