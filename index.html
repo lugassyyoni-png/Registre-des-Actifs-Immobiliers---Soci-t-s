@@ -4698,7 +4698,7 @@ const menuToggle = document.getElementById('menu-toggle');
           montantInp.addEventListener('input', () => { p.loyer_registre[y][m].montant = montantInp.value; scheduleSave(); refreshTotal(); });
           montantInp.addEventListener('blur', () => save());
           [[montantInp,'montant'],[chargesInp,'charges']].forEach(([inp,key]) => {
-            inp.addEventListener('focus', () => { if (!inp.disabled) inp.value = String(p.loyer_registre[y][m][key] == null ? '' : p.loyer_registre[y][m][key]); });
+            inp.addEventListener('focus', () => { if (inp.disabled) return; const raw = String(p.loyer_registre[y][m][key] == null ? '' : p.loyer_registre[y][m][key]); if (inp.value !== raw) { inp.value = raw; } try { inp.select(); } catch(e){} });
             inp.addEventListener('blur', () => { const v = p.loyer_registre[y][m][key]; const t = String(v == null ? '' : v); inp.value = (/^\s*[\d\s.,]+\s*$/.test(t) && parseNum(t) !== null) ? formatMoney(t).replace(/&nbsp;/g,'\u00A0') : t; });
           });
           chargesInp.addEventListener('input', () => { p.loyer_registre[y][m].charges = chargesInp.value; scheduleSave(); refreshTotal(); });
