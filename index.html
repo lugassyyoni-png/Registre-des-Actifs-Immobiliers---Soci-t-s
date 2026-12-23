@@ -2320,9 +2320,8 @@ html, body {
         ${!blank('loyer') ? `<div><span class="bl-big">${formatMoney(p.loyer)}</span> <span style="font-size:13px; color:#948B72;">par an, HT</span></div>${an ? `<div style="font-size:13px; color:#6E6650; margin-top:2px;">soit ${formatMoney(defaultMonthlyLoyer(p))} par mois</div>` : ''}` : ''}
         ${!blank('charges_mensuelles') ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">Provision sur charges</span><b>${formatMoney(p.charges_mensuelles)} / mois</b></div>` : ''}
         ${!blank('echeance') ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">Paiement</span><b>${esc(p.echeance)}</b></div>` : ''}
-        ${(() => { const st = String(p.bail_tva||'').trim(); const m = loyerMonthAmounts(p, null, defaultMonthlyLoyer(p), parseNum(p.charges_mensuelles)||0);
-          const v = st === 'Assujetti' ? `${formatMoney(m.tva)} / mois <span style="font-weight:400; color:#948B72;">(20 %)</span>` : st ? esc(st) : '<span style="color:#948B72; font-weight:400;">non renseignée (onglet bail)</span>';
-          return `<div id="loyer-tva-line" style="display:flex; justify-content:space-between; font-size:14px; margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">TVA</span><b>${v}</b></div>`; })()}
+        ${p.bail_tva === 'Assujetti' ? (() => { const m = loyerMonthAmounts(p, null, defaultMonthlyLoyer(p), parseNum(p.charges_mensuelles)||0);
+          return `<div id="loyer-tva-line" style="display:flex; justify-content:space-between; font-size:14px; margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">TVA</span><b>${formatMoney(m.tva)} / mois <span style="font-weight:400; color:#948B72;">(20 %)</span></b></div>`; })() : ''}
       </div>`;
     }
     // Carte Révision
