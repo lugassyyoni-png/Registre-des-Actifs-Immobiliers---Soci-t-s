@@ -252,6 +252,13 @@ html, body {
 #sci-app .assoc-add { font-size: 12.5px; padding: 6px 12px; border-radius: 8px; border: 1px dashed #B9AD8D; background: transparent; color: #6E6650; cursor: pointer; }
 #sci-app .assoc-add:hover { border-color: #1C2333; color: #1C2333; }
 #sci-app .assoc-total { margin-top: 6px; font-size: 12px; color: #2F6B45; } #sci-app .assoc-total.warn { color: #8A5A12; }
+#sci-app .assoc-view { border: 1px solid #E6DCC2; border-radius: 10px; background: #FFFDF7; }
+#sci-app .av-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #EFE6CF; }
+#sci-app .av-row:last-child { border-bottom: none; }
+#sci-app .av-name { font-weight: 600; font-size: 14px; }
+#sci-app .av-tag { display: inline-block; margin-left: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: #6B5A22; background: #F3E6BE; border-radius: 6px; padding: 2px 7px; vertical-align: 1px; }
+#sci-app .av-sub { font-size: 12px; color: #948B72; margin-top: 2px; }
+#sci-app .av-pct { font-family: 'Fraunces', Georgia, serif; font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #sci-app .alert-pill {
   font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600;
   background: #E7B33A; color: #4A3708; padding: 4px 10px; border-radius: 20px; white-space: nowrap;
@@ -1489,6 +1496,14 @@ html, body {
       if (v.length === 2 && v[1].trim()) { nom = v[0].trim(); holding = v[1].trim(); }
       return { nom: nom || l, holding, pct: m ? m[1].replace('.', ',') : '' };
     });
+  }
+  // Affichage une fois enregistré : un associé par ligne, % à droite, « Holding » signalé avec la personne derrière
+  function assocViewHtml(txt){
+    const rows = parseAssocies(txt);
+    if (!rows.length) return '<div class="id-text"><span style="color:#948B72">Aucun associé saisi. Cliquez sur « Modifier » pour les ajouter.</span></div>';
+    return '<div class="assoc-view">' + rows.map(a => a.holding
+      ? `<div class="av-row"><div class="av-main"><span class="av-name">${esc(a.holding)}</span><span class="av-tag">Holding</span><div class="av-sub">${esc(a.nom)}</div></div><div class="av-pct">${a.pct ? esc(a.pct) + ' %' : ''}</div></div>`
+      : `<div class="av-row"><div class="av-main"><span class="av-name">${esc(a.nom)}</span></div><div class="av-pct">${a.pct ? esc(a.pct) + ' %' : ''}</div></div>`).join('') + '</div>';
   }
   function assocRowHtml(a){
     const h = a.holding !== null && a.holding !== undefined;
@@ -3105,7 +3120,7 @@ html, body {
         <div class="id-field"><div class="id-label">Emails en copie</div><div class="id-value">${esc(sci.email_cc)||'—'}</div></div>
       </div>
       ${sectionHeader('Associés')}
-      <div class="id-text">${esc(sci.associes)||'<span style="color:#948B72">Aucun associé saisi. Cliquez sur « Modifier » pour les ajouter (un par ligne, avec leurs parts).</span>'}</div>
+      ${assocViewHtml(sci.associes)}
       ${sectionHeader('Notes')}
       <div class="id-text">${esc(sci.notes)||'—'}</div>
     `;
