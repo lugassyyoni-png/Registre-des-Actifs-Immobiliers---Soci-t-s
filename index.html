@@ -1160,7 +1160,16 @@ html, body {
     });
   }
 
-  async function save(opts){
+  // Les enregistrements passent l'un après l'autre : un enregistrement lancé pendant qu'un autre est
+  // encore en cours attend la fin du premier, au lieu de le croiser (faux « modifié par quelqu'un d'autre »).
+  let saveChain = Promise.resolve();
+  function save(opts){
+    const run = () => saveNow(opts);
+    const p = saveChain.then(run, run);
+    saveChain = p.catch(() => {});
+    return p;
+  }
+  async function saveNow(opts){
     const o = (opts && typeof opts === 'object' && !(typeof Event !== 'undefined' && opts instanceof Event)) ? opts : {};
     lastSaveConflict = false;
     if (!dataLoaded) {
@@ -1202,7 +1211,7 @@ html, body {
           if (flag) { flag.textContent = 'Non enregistré — conflit à résoudre'; flag.style.color = '#D2543B'; flag.style.fontWeight = '700'; }
           return false;
         }
-        return save({ resolution: choice });
+        return saveNow({ resolution: choice });
       }
 
       if (o.resolution === 'theirs') {
@@ -1220,6 +1229,9 @@ html, body {
       if (selectedId && !properties.some(x => x.id === selectedId)) { selectedId = null; if (viewMode === 'detail') viewMode = 'overview'; }
       if (selectedSciId && !scis.some(x => x.id === selectedSciId) && viewMode === 'sci') { selectedSciId = null; viewMode = 'overview'; }
 
+      // Photo exacte de ce qui part au serveur, prise AVANT l'envoi : si l'on tape pendant l'enregistrement,
+      // ces nouvelles frappes ne doivent pas passer pour « déjà enregistrées » (sinon faux conflit au suivant).
+      const sentScis = snapshotNorm(mergedScis), sentProps = snapshotNorm(mergedProps);
       const postRes = await fetch(BACKEND_URL, {
         method: 'POST',
               body: JSON.stringify({ id_token: (window.GOOGLE_ID_TOKEN || ''), base_rev: baseRev, scis: mergedScis, properties: mergedProps })
@@ -1228,12 +1240,12 @@ html, body {
       if (json.error === 'version_perimee') {
         // Quelqu'un a enregistré entre notre lecture et notre envoi : on relit, on refait la fusion et on renvoie (rien n'est écrasé).
         const essai = (o._essai || 0) + 1;
-        if (essai <= 3) return save(Object.assign({}, o, { _essai: essai }));
+        if (essai <= 3) return saveNow(Object.assign({}, o, { _essai: essai }));
         throw new Error('version_perimee');
       }
       if (json.error) throw new Error(json.error);
-      baseScis = snapshotNorm(mergedScis);
-      baseProps = snapshotNorm(mergedProps);
+      baseScis = sentScis;
+      baseProps = sentProps;
       flashSaved();
       if (authExpired || conflictPending || saveFailPending) { authExpired = false; conflictPending = false; saveFailPending = false; showAuthBanner('saved'); }
       if (o.resolution || viewedChanged) render();
