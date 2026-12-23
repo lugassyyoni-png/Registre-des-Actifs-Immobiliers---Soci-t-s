@@ -4050,7 +4050,10 @@ const menuToggle = document.getElementById('menu-toggle');
     });
 
     app.querySelectorAll('.tab-btn').forEach(el => {
-      el.addEventListener('click', () => { openTab = (openTab === el.dataset.tab) ? null : el.dataset.tab; tabEditMode = false; expandedLoyerYear = null; expandedCreditYear = null; creditGroupOpen = { passe: false, futur: false }; docAnalysisResult = null; docAnalysisError = ''; docUploadError = ''; inseeLookupResult = null; inseeLookupError = ''; render(); });
+      el.addEventListener('click', () => { openTab = (openTab === el.dataset.tab) ? null : el.dataset.tab; tabEditMode = false; expandedLoyerYear = null; expandedCreditYear = null; creditGroupOpen = { passe: false, futur: false }; docAnalysisResult = null; docAnalysisError = ''; docUploadError = ''; inseeLookupResult = null; inseeLookupError = ''; render();
+        // Le contenu de l'onglet ouvert doit être visible sans avoir à descendre : on amène la barre d'onglets en haut de l'écran.
+        if (openTab) { const tb = document.querySelector('#sci-app .tabs'); if (tb) window.scrollTo(0, Math.max(0, tb.getBoundingClientRect().top + window.scrollY - 8)); }
+      });
     });
 
     const addToggle = document.getElementById('add-toggle');
