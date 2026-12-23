@@ -883,7 +883,7 @@ html, body {
   function blankProp(sciId){
     return { id: uid('p'), sci_id: sciId, nom:'', ville:'', adresse:'', code_postal:'', photo_url:'',
       valeur:'', prix_achat:'', date_acquisition:'', frais_agence:'', frais_agence_type:'', frais_notaire:'', credit_banque:'', credit_numero:'', credit_montant:'', credit_mensualite:'', credit_taux:'', credit_teg:'', credit_duree_mois:'', credit_type_remboursement:'', credit_date_depart:'', credit_frais_dossier:'', credit_frais_garantie:'', credit_type_garantie:'', sans_credit:false, credit_registre: {},
-      locataire_nom:'', locataire_civilite:'', locataire_contact:'', locataire_email:'', locataire_telephone:'',
+      locataire_nom:'', locataire_siren:'', locataire_prenom:'', locataire_nom_contact:'', locataire_civilite:'', locataire_contact:'', locataire_email:'', locataire_telephone:'',
       loyer:'', charges_mensuelles:'', echeance:'', statut_paiement:'unknown', loyer_registre: {},
       revision_indice_type:'', revision_indice_valeur:'', revision_indice_trimestre:'', revision_date_prochaine:'', derniere_revision: null,
       bail_duree:'', bail_date_signature:'', bail_renouvele:false, bail_renouvellement_date:'', bail_renouvellement_duree:'', bail_signataires:'', bail_loyer_mensuel:'',
@@ -2249,6 +2249,56 @@ html, body {
   }
 
 
+
+  // ----- Onglet « Locataire » -----
+  function locSiren(p){ const d = String(p.locataire_siren||'').replace(/\D/g,''); return d.length === 9 ? d : ''; }
+  function locationPanel(p){
+    const blank = k => !String(p[k]==null?'':p[k]).trim();
+    if (tabEditMode) {
+      const txt = (key, label, ph) => `<div style="margin-top:12px;"><div class="bl-l">${label}</div><input class="bl-in" data-f="${key}" value="${esc(p[key])}" ${ph?`placeholder="${esc(ph)}"`:''}></div>`;
+      return tabHeader() + `<div class="bl-g2" style="align-items:start;">
+        <div class="bl-card"><div class="bl-t">Société</div>
+          <div class="bl-l">Raison sociale</div><input class="bl-in" data-f="locataire_nom" value="${esc(p.locataire_nom)}" placeholder="ex. Société Exemple">
+          ${txt('locataire_siren','SIREN','ex. 350 196 135')}
+          ${txt('locataire_contact','Adresse','ex. 12 rue du Commerce, 75011 Paris')}
+        </div>
+        <div class="bl-card"><div class="bl-t">Contact</div>
+          <div class="bl-g3" style="grid-template-columns:1fr 1fr 1fr;">
+            <div><div class="bl-l">Civilité</div><select class="bl-in" data-f="locataire_civilite">${[['', 'Madame, Monsieur'], ['Monsieur', 'Monsieur'], ['Madame', 'Madame']].map(([v,l])=>`<option value="${esc(v)}" ${((p.locataire_civilite==='Madame, Monsieur'?'':String(p.locataire_civilite||''))===v)?'selected':''}>${l}</option>`).join('')}</select></div>
+            <div><div class="bl-l">Prénom</div><input class="bl-in" data-f="locataire_prenom" value="${esc(p.locataire_prenom)}"></div>
+            <div><div class="bl-l">Nom</div><input class="bl-in" data-f="locataire_nom_contact" value="${esc(p.locataire_nom_contact)}"></div>
+          </div>
+          ${txt('locataire_email','Email','ex. contact@societe.fr')}
+          ${txt('locataire_telephone','Téléphone','ex. 01 23 45 67 89')}
+        </div></div>`;
+    }
+    const cp = v => `<button type="button" class="copy-field-btn" data-copy-value="${esc(v)}" data-copy-label="Copier" title="Copier" style="border:1px solid #DCD2B8; background:#FFFEFB; cursor:pointer; font-size:12px; color:#6E6650; padding:5px 10px; border-radius:7px; margin-left:8px;">Copier</button>`;
+    const line = (label, v) => `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px; margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">${label}</span><span><b style="word-break:break-all;">${esc(v)}</b>${cp(v)}</span></div>`;
+    const siren = locSiren(p);
+    const sirenTxt = siren ? siren.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') : String(p.locataire_siren||'').trim();
+    const parts = [];
+    const hasSoc = !blank('locataire_nom') || !blank('locataire_siren') || !blank('locataire_contact');
+    if (hasSoc) parts.push(`<div class="bl-card"><div class="bl-t">Société</div>
+      ${!blank('locataire_nom') ? `<div class="bl-big" style="font-size:24px;">${esc(p.locataire_nom)}</div>` : ''}
+      ${sirenTxt ? `<div style="font-size:14px; margin-top:6px;"><span style="color:#6E6650;">SIREN ${esc(sirenTxt)}</span>${siren ? ` <a id="loc-pappers" href="https://www.pappers.fr/entreprise/${siren}" target="_blank" rel="noopener" style="margin-left:10px; color:#8A6A2F; font-weight:600;">Voir sur Pappers ↗</a>` : ''}</div>` : ''}
+      ${!blank('locataire_contact') ? `<div style="font-size:14px; color:#6E6650; margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF;">${esc(p.locataire_contact)}</div>` : ''}
+    </div>`);
+    const civ = (p.locataire_civilite === 'Monsieur' || p.locataire_civilite === 'Madame') ? p.locataire_civilite : '';
+    const pers = [p.locataire_prenom, p.locataire_nom_contact].map(x => String(x||'').trim()).filter(Boolean).join(' ');
+    const who = pers ? [civ, pers].filter(Boolean).join(' ') : '';
+    if (who || !blank('locataire_email') || !blank('locataire_telephone')) parts.push(`<div class="bl-card"><div class="bl-t">Contact</div>
+      ${who ? `<div class="bl-big" style="font-size:24px;">${esc(who)}</div>` : ''}
+      ${!blank('locataire_email') ? (who ? line('Email', p.locataire_email) : line('Email', p.locataire_email).replace('margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF;','')) : ''}
+      ${!blank('locataire_telephone') ? (who || !blank('locataire_email') ? line('Téléphone', p.locataire_telephone) : line('Téléphone', p.locataire_telephone).replace('margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF;','')) : ''}
+    </div>`);
+    const miss = [];
+    if (blank('locataire_nom')) miss.push('Raison sociale'); if (blank('locataire_siren')) miss.push('SIREN'); if (blank('locataire_contact')) miss.push('Adresse');
+    if (!who) miss.push('Prénom et nom du contact'); if (blank('locataire_email')) miss.push('Email'); if (blank('locataire_telephone')) miss.push('Téléphone');
+    const grid = parts.length === 2 ? `<div class="bl-g2" style="align-items:start;">${parts.join('')}</div>` : parts.join('');
+    const todo = miss.length ? `<div class="bl-card bl-todo"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;"><b style="font-size:14px;">${miss.length} information${miss.length>1?'s':''} à compléter</b><button id="bail-complete-btn" class="sans" style="border:1px solid #D9C98F; background:#FFFEFB; color:#1C2333; font-size:12px; padding:6px 12px; cursor:pointer; border-radius:8px;">Compléter</button></div>${miss.map(m=>`<span class="bl-chip">${esc(m)}</span>`).join('')}</div>` : '';
+    return tabHeader() + grid + todo;
+  }
+
   // ----- Onglet « Crédit » -----
   function creditHeadHtml(p, r){
     const eur = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00A0€';
@@ -2888,15 +2938,7 @@ html, body {
   function panelHtml(p, tab){
     if (tab === 'identification') return identPanel(p);
     if (tab === 'financement') return creditPanel(p);
-    if (tab === 'location') {
-      return fieldsPanel(p, [
-        { key: 'locataire_nom', label: 'Identité / raison sociale' },
-        { key: 'locataire_civilite', label: 'Civilité (formule d\'appel du mail)', type: 'select', options: [['', 'Non renseigné (Madame, Monsieur)'], ['Monsieur', 'Monsieur'], ['Madame', 'Madame'], ['Madame, Monsieur', 'Madame, Monsieur']] },
-        { key: 'locataire_contact', label: 'Contact / adresse' },
-        { key: 'locataire_email', label: 'Email', type: 'copy' },
-        { key: 'locataire_telephone', label: 'Téléphone' }
-      ]);
-    }
+    if (tab === 'location') return locationPanel(p);
     if (tab === 'loyer') {
       const top = fieldsPanel(p, [
         { key: 'loyer', label: 'Loyer annuel HT', placeholder: 'ex. 24 000', format: formatMoney },
@@ -3934,7 +3976,7 @@ const menuToggle = document.getElementById('menu-toggle');
           el.textContent = 'Copié ✓';
           el.style.color = '#2E6B48'; el.style.fontWeight = '600'; el.style.fontSize = '12px';
           el._copyTimer = setTimeout(() => {
-            el.textContent = '⧉'; el.style.color = '#948B72'; el.style.fontWeight = ''; el.style.fontSize = '13px';
+            el.textContent = el.dataset.copyLabel || '⧉'; el.style.color = el.dataset.copyLabel ? '#6E6650' : '#948B72'; el.style.fontWeight = ''; el.style.fontSize = el.dataset.copyLabel ? '12px' : '13px';
           }, 1500);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
