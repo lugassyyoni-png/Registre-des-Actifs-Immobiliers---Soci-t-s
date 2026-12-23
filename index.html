@@ -378,6 +378,45 @@ html, body {
   border: 1px solid #DCD2B8; background: #FFFEFB; color: #1C2333; border-radius: 7px;
 }
 #sci-app .row textarea { min-height: 50px; resize: vertical; }
+
+#sci-app .bl-card { border: 1px solid #E7DEC6; background: #FFFEFB; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; font-family: -apple-system, Helvetica, Arial, sans-serif; }
+#sci-app .bl-t { font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: #948B72; font-weight: 600; margin-bottom: 10px; }
+#sci-app .bl-big { font-family: 'Fraunces', Georgia, serif; font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; color: #1C2333; }
+#sci-app .bl-l { font-size: 12px; color: #948B72; margin-bottom: 3px; }
+#sci-app .bl-v { font-family: 'Fraunces', Georgia, serif; font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums; color: #1C2333; }
+#sci-app .bl-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+#sci-app .bl-grid2 > .bl-card { margin-bottom: 0; }
+#sci-app .bl-ent { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 18px; }
+#sci-app .bl-g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; align-items: end; }
+#sci-app .bl-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#sci-app .bl-bar { height: 10px; background: #EFE6CF; border-radius: 6px; margin-top: 14px; overflow: hidden; }
+#sci-app .bl-bar > div { height: 10px; background: #B08D57; border-radius: 6px; }
+#sci-app .bl-barl { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; color: #948B72; margin-top: 6px; }
+#sci-app .bl-badge { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 3px 10px; border-radius: 20px; background: #EFE6CF; color: #5B5236; }
+#sci-app .bl-badge.ok { background: #DCEFE1; color: #245A3A; }
+#sci-app .bl-badge.no { background: #ECE8DC; color: #6E6650; }
+#sci-app .bl-todo { background: #FBF3DE; border-color: #E7DAB0; color: #6B5F3C; }
+#sci-app .bl-chip { display: inline-block; font-size: 12px; padding: 3px 10px; border-radius: 20px; background: #FFFEFB; border: 1px solid #E7DAB0; margin: 0 6px 6px 0; }
+#sci-app .bl-in { width: 100%; box-sizing: border-box; font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 13.5px; padding: 8px 10px; border: 1px solid #DCD2B8; background: #FFFEFB; color: #1C2333; border-radius: 8px; }
+#sci-app .bl-f { position: relative; }
+#sci-app .bl-f .bl-in.eur { padding-right: 26px; }
+#sci-app .bl-f .bl-u { position: absolute; right: 10px; bottom: 9px; font-size: 12.5px; color: #948B72; pointer-events: none; }
+#sci-app select.bl-in { appearance: none; -webkit-appearance: none; padding-right: 30px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23948B72' stroke-width='1.8'/></svg>"); background-repeat: no-repeat; background-position: right 12px center; }
+#sci-app .bl-seg { display: inline-flex; border: 1px solid #DCD2B8; border-radius: 8px; overflow: hidden; }
+#sci-app .bl-seg button { border: none; background: #FFFEFB; color: #1C2333; font-size: 13px; padding: 8px 16px; cursor: pointer; font-family: inherit; }
+#sci-app .bl-seg button + button { border-left: 1px solid #DCD2B8; }
+#sci-app .bl-seg button.on { background: #1C2333; color: #FBF7EE; }
+#sci-app .bl-seg button.on.green { background: #2E6B48; }
+#sci-app .bl-sep { border-top: 1px solid #EFE6CF; margin-top: 12px; padding-top: 12px; }
+@media (max-width: 760px) {
+  #sci-app .bl-grid2 { grid-template-columns: 1fr; }
+  #sci-app .bl-ent { grid-template-columns: 1fr 1fr; }
+  #sci-app .bl-g3 { grid-template-columns: 1fr; }
+  #sci-app .bl-g2 { grid-template-columns: 1fr; }
+  #sci-app .bl-gc { grid-template-columns: 1fr !important; }
+  #sci-app .bl-big { font-size: 22px; }
+  #sci-app .bl-in { font-size: 16px; }
+}
 #sci-app .doc-row { display: flex; gap: 8px; margin-bottom: 6px; }
 #sci-app .doc-row .doc-name { flex: 0 0 140px; }
 #sci-app .doc-row .doc-name input { width: 100%; box-sizing: border-box; }
@@ -842,8 +881,8 @@ html, body {
       locataire_nom:'', locataire_civilite:'', locataire_contact:'', locataire_email:'', locataire_telephone:'',
       loyer:'', charges_mensuelles:'', echeance:'', statut_paiement:'unknown', loyer_registre: {},
       revision_indice_type:'', revision_indice_valeur:'', revision_indice_trimestre:'', revision_date_prochaine:'', derniere_revision: null,
-      bail_duree:'', bail_date_signature:'', bail_signataires:'', bail_loyer_mensuel:'',
-      bail_franchise:'', bail_depot_garantie:'', bail_droit_entree:'',
+      bail_duree:'', bail_date_signature:'', bail_renouvele:false, bail_renouvellement_date:'', bail_renouvellement_duree:'', bail_signataires:'', bail_loyer_mensuel:'',
+      bail_franchise:'', bail_depot_garantie:'', bail_droit_entree:'', bail_garantie_comp_type:'', bail_garantie_comp_montant:'',
       bail_destination:'', bail_conduit_extraction: false,
       bail_surface:'', bail_tva:'',
       taxe_fonciere_montant:'', taxe_fonciere_historique: [],
@@ -1944,6 +1983,191 @@ html, body {
     return `<div class="id-field"><div class="id-label">${f.label}</div><div class="id-value">${esc(val)||'—'}</div></div>`;
   }
 
+
+  // ----- Onglet « Caractéristiques du bail » -----
+  const BAIL_GARANTIES = ['Caution personnelle', 'Garantie bancaire à première demande', 'Autre'];
+  function bailDureeMois(txt){
+    const m = String(txt||'').trim().toLowerCase().match(/^(\d+(?:[.,]\d+)?)\s*(ans?|années?|mois)?$/);
+    if (!m) return null;
+    const n = parseFloat(m[1].replace(',', '.'));
+    const mois = Math.round(/mois/.test(m[2]||'') ? n : n * 12);
+    return mois > 0 ? mois : null;
+  }
+  function bailIsoParts(iso){
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||''));
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  }
+  // Date exclusive de fin = début + durée (jour de début conservé, borné au dernier jour du mois).
+  function bailEndExcl(iso, mois){
+    const pt = bailIsoParts(iso); if (!pt || !mois) return null;
+    const [y, mo, d] = pt;
+    const first = new Date(Date.UTC(y, mo - 1 + mois, 1));
+    const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(d, last)));
+  }
+  function bailFmtDate(dt){ return dt.toLocaleDateString('fr-FR', { timeZone: 'UTC' }); }
+  function bailFmtIso(iso){ const pt = bailIsoParts(iso); return pt ? bailFmtDate(new Date(Date.UTC(pt[0], pt[1]-1, pt[2]))) : ''; }
+  function bailTodayUtc(){ const n = new Date(); return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())); }
+  function bailPlural(n, w){ return n + ' ' + w + (n > 1 ? 's' : ''); }
+  function bailRemainText(today, excl){
+    let mm = (excl.getUTCFullYear() - today.getUTCFullYear()) * 12 + (excl.getUTCMonth() - today.getUTCMonth());
+    if (excl.getUTCDate() < today.getUTCDate()) mm--;
+    if (mm <= 0) { const j = Math.round((excl - today) / 86400000); return 'Il reste ' + bailPlural(j, 'jour'); }
+    const y = Math.floor(mm / 12), r = mm % 12;
+    const parts = [];
+    if (y) parts.push(y + (y > 1 ? ' ans' : ' an'));
+    if (r) parts.push(r + ' mois');
+    return 'Il reste ' + parts.join(' et ');
+  }
+  function bailState(p){
+    const renew = !!p.bail_renouvele;
+    const origin = p.bail_date_signature || '';
+    let startIso = origin, dureeTxt = p.bail_duree || '';
+    if (renew) { startIso = p.bail_renouvellement_date || ''; dureeTxt = p.bail_renouvellement_duree || ''; }
+    const mois = bailDureeMois(dureeTxt);
+    const st = { renew, titre: '', fin: '', pct: null, left: '', right: '', mid: '', midTone: '', foot: '', warn: '' };
+    const dur = String(dureeTxt).trim();
+    st.titre = (renew ? 'Bail renouvelé' : 'Bail') + (dur ? ' de ' + dur : '');
+    if (renew && origin) st.foot = "Bail d'origine du " + bailFmtIso(origin);
+    if (dur && mois === null) st.warn = 'Durée non reconnue : la fin du bail ne peut pas être calculée (écrivez par exemple « 9 ans »).';
+    const excl = bailEndExcl(startIso, mois);
+    if (!excl) return st;
+    const startPt = bailIsoParts(startIso);
+    const start = new Date(Date.UTC(startPt[0], startPt[1]-1, startPt[2]));
+    const finDt = new Date(excl.getTime() - 86400000);
+    st.fin = bailFmtDate(finDt);
+    st.left = bailFmtIso(startIso); st.right = st.fin;
+    const today = bailTodayUtc();
+    if (today < start) { st.pct = 0; st.mid = (renew ? 'Renouvellement prévu le ' : 'Prise d\u2019effet le ') + st.left; }
+    else if (today >= excl) { st.pct = 100; st.mid = 'Arrivé à terme le ' + st.fin; st.midTone = 'late'; }
+    else { st.pct = Math.max(0, Math.min(100, Math.round((today - start) / (excl - start) * 100))); st.mid = bailRemainText(today, excl); }
+    return st;
+  }
+  function bailFranchiseMois(v){ const m = /^(\d+)\s*mois$/i.exec(String(v||'').trim()); return m ? Number(m[1]) : null; }
+  function bailMoneyHtml(v){
+    const raw = String(v==null?'':v).trim();
+    if (!raw) return '';
+    return /^[\d\s.,\u00A0]+(€)?$/.test(raw) ? formatMoney(raw) : esc(raw);
+  }
+  function bailMissing(p){
+    const out = [];
+    if (!String(p.bail_duree||'').trim()) out.push('Durée du bail');
+    if (!String(p.bail_date_signature||'').trim()) out.push("Date d'origine du bail");
+    if (p.bail_renouvele) {
+      if (!String(p.bail_renouvellement_date||'').trim()) out.push('Date du renouvellement');
+      if (!String(p.bail_renouvellement_duree||'').trim()) out.push('Durée du renouvellement');
+    }
+    if (!String(p.bail_loyer_mensuel||'').trim()) out.push('Loyer mensuel');
+    if (!String(p.bail_tva||'').trim()) out.push('TVA');
+    if (!String(p.bail_depot_garantie||'').trim()) out.push('Dépôt de garantie');
+    if (!String(p.bail_destination||'').trim()) out.push('Destination');
+    return out;
+  }
+  function bailTotalHtml(p){
+    const l = parseNum(p.bail_loyer_mensuel), c = parseNum(p.charges_mensuelles);
+    if (l === null) return '—';
+    return ((l + (c || 0)).toLocaleString('fr-FR', { maximumFractionDigits: 2 })) + '\u00A0€ / mois';
+  }
+  function bailFranchiseOptions(p){
+    const cur = String(p.bail_franchise||'').trim();
+    const curM = bailFranchiseMois(cur);
+    let opts = `<option value="" ${!cur?'selected':''}>Aucune</option>`;
+    for (let i = 1; i <= 24; i++) { const v = i + ' mois'; opts += `<option value="${v}" ${curM===i?'selected':''}>${v}</option>`; }
+    if (cur && curM === null) opts += `<option value="${esc(cur)}" selected>Autre : ${esc(cur)}</option>`;
+    return opts;
+  }
+  function bailPanel(p){
+    const st = bailState(p);
+    if (tabEditMode) {
+      const eur = (key, label, ph) => `<div class="bl-f"><div class="bl-l">${label}</div><input class="bl-in eur" data-f="${key}" value="${esc(p[key])}" ${ph?`placeholder="${esc(ph)}"`:''}><span class="bl-u">€</span></div>`;
+      const seg = (key, val, labels, green) => `<div class="bl-seg" data-seg="${key}">${labels.map(([v,l],i)=>`<button type="button" data-seg-val="${v}" class="${String(val)===String(v)?'on':''}${green&&String(val)===String(v)?' green':''}">${l}</button>`).join('')}</div>`;
+      const gtype = p.bail_garantie_comp_type || '';
+      const gtypeOpts = `<option value="" ${!gtype?'selected':''}>Aucune</option>` + BAIL_GARANTIES.map(g => `<option value="${esc(g)}" ${gtype===g?'selected':''}>${esc(g)}</option>`).join('') + (gtype && BAIL_GARANTIES.indexOf(gtype) === -1 ? `<option value="${esc(gtype)}" selected>${esc(gtype)}</option>` : '');
+      return tabHeader() + `
+        <div class="bl-card"><div class="bl-t">Durée et dates</div>
+          <div class="bl-g3">
+            <div><div class="bl-l">Durée du bail</div><input class="bl-in" data-f="bail_duree" value="${esc(p.bail_duree)}" placeholder="ex. 9 ans"></div>
+            <div><div class="bl-l">Date d'origine du bail</div><input class="bl-in" type="date" data-f="bail_date_signature" value="${esc(p.bail_date_signature)}"></div>
+            <div id="bail-fin-origin" style="font-size:13px; padding-bottom:9px;">${(!p.bail_renouvele) ? (st.fin ? 'Fin : <b>' + st.fin + '</b><div style="font-size:12px; color:#948B72;">calculée, se met à jour seule</div>' : '') : ''}</div>
+          </div>
+          <div class="bl-sep">
+            <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; cursor:pointer; margin-bottom:${p.bail_renouvele?'10px':'0'};"><input type="checkbox" data-f="bail_renouvele" ${p.bail_renouvele?'checked':''} style="width:16px; height:16px;"> Bail renouvelé</label>
+            ${p.bail_renouvele ? `<div class="bl-g3">
+              <div><div class="bl-l">Date du renouvellement</div><input class="bl-in" type="date" data-f="bail_renouvellement_date" value="${esc(p.bail_renouvellement_date)}"></div>
+              <div><div class="bl-l">Durée du renouvellement</div><input class="bl-in" data-f="bail_renouvellement_duree" value="${esc(p.bail_renouvellement_duree)}" placeholder="ex. 9 ans"></div>
+              <div id="bail-fin-renew" style="font-size:13px; padding-bottom:9px;">${st.fin ? 'Nouvelle fin : <b>' + st.fin + '</b><div style="font-size:12px; color:#948B72;">calculée</div>' : ''}</div>
+            </div>` : ''}
+          </div>
+        </div>
+        <div class="bl-grid2" style="margin-bottom:14px;">
+          <div class="bl-card"><div class="bl-t">Loyer</div>
+            <div class="bl-g2">${eur('bail_loyer_mensuel', 'Loyer mensuel, hors charges', 'ex. 1 500')}${eur('charges_mensuelles', 'Provision sur charges', 'ex. 150')}</div>
+            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF; font-size:13.5px;"><span style="color:#6E6650;">Total appelé, hors TVA</span><b id="bail-total">${bailTotalHtml(p)}</b></div>
+            <div class="bl-l" style="margin-top:12px;">TVA</div>
+            ${seg('bail_tva', p.bail_tva || '', [['Assujetti','Assujetti'],['Non assujetti','Non assujetti']])}
+          </div>
+          <div class="bl-card"><div class="bl-t">Usage du local</div>
+            <div class="bl-l">Destination</div><textarea class="bl-in" rows="2" data-f="bail_destination" placeholder="ex. Tous commerces à l'exclusion de...">${esc(p.bail_destination)}</textarea>
+            <div class="bl-l" style="margin-top:12px;">Conduit d'extraction</div>
+            ${seg('bail_conduit_extraction', p.bail_conduit_extraction ? 'true' : 'false', [['true','Oui'],['false','Non']], true)}
+          </div>
+        </div>
+        <div class="bl-card"><div class="bl-t">À l'entrée</div>
+          <div class="bl-g3" style="align-items:start;">
+            ${eur('bail_depot_garantie', 'Dépôt de garantie')}${eur('bail_droit_entree', "Droit d'entrée")}
+            <div><div class="bl-l">Franchise de loyer</div><select class="bl-in" data-f="bail_franchise">${bailFranchiseOptions(p)}</select></div>
+          </div>
+          <div style="display:grid; grid-template-columns:${gtype?'2fr 1fr':'1fr'}; gap:12px; margin-top:12px;" class="bl-gc">
+            <div><div class="bl-l">Garantie complémentaire</div><select class="bl-in" data-f="bail_garantie_comp_type">${gtypeOpts}</select></div>
+            ${gtype ? eur('bail_garantie_comp_montant', 'Montant') : ''}
+          </div>
+        </div>
+`;
+    }
+    // ----- Lecture -----
+    const miss = bailMissing(p);
+    const parts = [];
+    if (st.fin || st.titre !== 'Bail' || p.bail_renouvele || String(p.bail_duree||'').trim() || String(p.bail_date_signature||'').trim()) {
+      const hasInfo = String(p.bail_duree||'').trim() || String(p.bail_date_signature||'').trim() || p.bail_renouvele;
+      if (hasInfo) parts.push(`<div class="bl-card">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap;"><span class="bl-big">${esc(st.titre)}</span>${st.fin ? `<div style="font-size:13px; color:#6E6650;">Fin du bail <b>${st.fin}</b> <span style="color:#948B72;">(calculée)</span></div>` : ''}</div>
+        ${st.pct !== null ? `<div class="bl-bar"><div style="width:${st.pct}%;"></div></div>
+        <div class="bl-barl"><span>${st.left}</span><span style="color:${st.midTone==='late'?'#C9711F':'#6E6650'}; font-weight:600;">${esc(st.mid)}</span><span>${st.right}</span></div>` : ''}
+        ${st.warn ? `<div style="font-size:12.5px; color:#C9711F; margin-top:8px;">${esc(st.warn)}</div>` : ''}
+        ${st.foot ? `<div style="margin-top:10px; padding-top:8px; border-top:1px solid #EFE6CF; font-size:12.5px; color:#6E6650;">${esc(st.foot)}</div>` : ''}
+      </div>`);
+    }
+    // Loyer
+    const loyerRaw = String(p.bail_loyer_mensuel||'').trim();
+    const charges = String(p.charges_mensuelles||'').trim();
+    const l = parseNum(p.bail_loyer_mensuel);
+    const tva = p.bail_tva;
+    const loyerCard = (loyerRaw || charges || tva) ? `<div class="bl-card"><div class="bl-t">Loyer</div>
+        ${loyerRaw ? `<div><span class="bl-big">${bailMoneyHtml(loyerRaw)}</span> <span style="font-size:13px; color:#948B72;">/ mois, hors charges</span></div>` : ''}
+        ${charges ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">+ Provision sur charges</span><b>${bailMoneyHtml(charges)} / mois</b></div>` : ''}
+        ${(loyerRaw && charges && l !== null) ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:6px;"><span style="color:#6E6650;">Total appelé, hors TVA</span><b>${bailTotalHtml(p)}</b></div>` : ''}
+        ${(tva || l !== null) ? `<div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${tva ? `<span class="bl-badge">TVA : ${esc(String(tva).toLowerCase())}</span>` : ''}${l !== null ? `<span style="font-size:12.5px; color:#948B72;">soit ${(l*12).toLocaleString('fr-FR', {maximumFractionDigits:2})}\u00A0€ / an hors charges</span>` : ''}</div>` : ''}
+      </div>` : '';
+    // Usage
+    const dest = String(p.bail_destination||'').trim();
+    const usageCard = (!dest && !p.bail_conduit_extraction) ? '' : `<div class="bl-card"><div class="bl-t">Usage du local</div>
+        ${dest ? `<div class="bl-l">Destination</div><div style="font-size:14px; line-height:1.5; margin-bottom:12px;">${esc(dest)}</div>` : ''}
+        <div style="${dest?'padding-top:12px; border-top:1px solid #EFE6CF; ':''}font-size:13.5px;">Conduit d'extraction <span class="bl-badge ${p.bail_conduit_extraction?'ok':'no'}" style="margin-left:6px;">${p.bail_conduit_extraction?'Oui':'Non'}</span></div>
+      </div>`;
+    if (loyerCard && usageCard) parts.push(`<div class="bl-grid2" style="margin-bottom:14px;">${loyerCard}${usageCard}</div>`);
+    else if (loyerCard || usageCard) parts.push(loyerCard || usageCard);
+    // À l'entrée
+    const ent = [];
+    if (String(p.bail_depot_garantie||'').trim()) ent.push(`<div><div class="bl-l">Dépôt de garantie</div><div class="bl-v">${bailMoneyHtml(p.bail_depot_garantie)}</div></div>`);
+    if (String(p.bail_droit_entree||'').trim()) ent.push(`<div><div class="bl-l">Droit d'entrée</div><div class="bl-v">${bailMoneyHtml(p.bail_droit_entree)}</div></div>`);
+    if (String(p.bail_franchise||'').trim()) ent.push(`<div><div class="bl-l">Franchise de loyer</div><div class="bl-v">${esc(String(p.bail_franchise).trim())}</div></div>`);
+    if (p.bail_garantie_comp_type) ent.push(`<div><div class="bl-l">Garantie complémentaire</div><div class="bl-v" style="font-size:16px;">${esc(p.bail_garantie_comp_type)}</div>${String(p.bail_garantie_comp_montant||'').trim() ? `<div style="font-size:12.5px; color:#6E6650; margin-top:2px;">${bailMoneyHtml(p.bail_garantie_comp_montant)}</div>` : ''}</div>`);
+    if (ent.length) parts.push(`<div class="bl-card"><div class="bl-t">À l'entrée</div><div class="bl-ent">${ent.join('')}</div></div>`);
+    // À compléter
+    if (miss.length) parts.push(`<div class="bl-card bl-todo"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;"><b style="font-size:14px;">${miss.length} information${miss.length>1?'s':''} à compléter</b><button id="bail-complete-btn" class="sans" style="border:1px solid #D9C98F; background:#FFFEFB; color:#1C2333; font-size:12px; padding:6px 12px; cursor:pointer; border-radius:8px;">Compléter</button></div>${miss.map(m=>`<span class="bl-chip">${esc(m)}</span>`).join('')}</div>`);
+    return tabHeader() + parts.join('');
+  }
+
   function fieldsPanel(p, fields){
     const normalFields = fields.filter(f=>f.type!=='textarea');
     const textFields = fields.filter(f=>f.type==='textarea');
@@ -2383,7 +2607,7 @@ html, body {
       ['locataire_nom','Locataire'], ['locataire_contact','Contact / adresse locataire'],
       ['locataire_email','Email locataire'], ['locataire_telephone','Téléphone locataire'],
       ['loyer','Loyer annuel HT'], ['charges_mensuelles','Charges mensuelles'], ['echeance','Fréquence de paiement'],
-      ['bail_duree','Durée du bail'], ['bail_date_signature',"Date de prise d'effet"], ['bail_signataires','Signataires'],
+      ['bail_duree','Durée du bail'], ['bail_date_signature',"Date d'origine du bail"],
       ['bail_loyer_mensuel','Loyer mensuel (bail)'], ['bail_franchise','Franchise de loyer'],
       ['bail_depot_garantie','Dépôt de garantie'], ['bail_droit_entree',"Droit d'entrée"],
       ['bail_destination','Destination'],
@@ -2569,20 +2793,7 @@ html, body {
       `;
       return top + tvaNote + chargesWarningHtml(p) + renderLoyerRegistre(p) + revisionSection;
     }
-    if (tab === 'bail') {
-      return fieldsPanel(p, [
-        { key: 'bail_duree', label: 'Durée du bail', placeholder: 'ex. 9 ans' },
-        { key: 'bail_date_signature', label: "Date de prise d'effet", type: 'date' },
-        { key: 'bail_signataires', label: 'Signataires', placeholder: 'Bailleur / Preneur' },
-        { key: 'bail_loyer_mensuel', label: 'Loyer mensuel', placeholder: 'ex. 2 000 € HT/HC' },
-        { key: 'bail_franchise', label: 'Franchise de loyer', placeholder: "ex. Jusqu'au 22/01/2026" },
-        { key: 'bail_depot_garantie', label: 'Dépôt de garantie' },
-        { key: 'bail_droit_entree', label: "Droit d'entrée encaissé" },
-        { key: 'bail_destination', label: 'Destination', placeholder: 'ex. Tous commerces à l\'exclusion de...' },
-        { key: 'bail_conduit_extraction', label: "Conduit d'extraction", type: 'checkbox', checkboxLabel: 'Présence d\'un conduit d\'extraction' },
-        { key: 'bail_tva', label: 'TVA', type: 'select', options: [['', 'Non renseigné'], ['Assujetti', 'Assujetti'], ['Non assujetti', 'Non assujetti']] }
-      ]);
-    }
+    if (tab === 'bail') return bailPanel(p);
     if (tab === 'surface') {
       const { brute, ponderee } = surfaceTotals(p);
       const hasSurfaces = (p.surfaces || []).length > 0;
@@ -3802,12 +4013,12 @@ const menuToggle = document.getElementById('menu-toggle');
     if (viewMode==='detail' && p && openTab) {
       app.querySelectorAll('[data-f]').forEach(el => {
         if (el.type === 'checkbox') {
-          el.addEventListener('change', () => { p[el.dataset.f] = el.checked; save(); if (el.dataset.f === 'sans_credit') render(); });
+          el.addEventListener('change', () => { p[el.dataset.f] = el.checked; save(); if (el.dataset.f === 'sans_credit' || el.dataset.f === 'bail_renouvele') render(); });
           return;
         }
         el.addEventListener('input', () => { p[el.dataset.f] = el.value; if (['adresse','code_postal','ville'].indexOf(el.dataset.f) !== -1) { p.nom = p.adresse ? propLabel(p) : ''; const h2 = document.querySelector('#sci-app .detail h2'); if (h2) h2.textContent = propLabel(p); } scheduleSave(); refreshIncBanner(p); });
         el.addEventListener('blur', () => { save(); });
-        el.addEventListener('change', () => { p[el.dataset.f] = el.value; if (el.dataset.f === 'adresse' || el.dataset.f === 'ville') { const nv = fmtCaps(el.value); if (nv !== el.value) { p[el.dataset.f] = nv; el.value = nv; } } if (['adresse','code_postal','ville'].indexOf(el.dataset.f) !== -1) p.nom = p.adresse ? propLabel(p) : ''; scheduleSave(); if (el.dataset.f === 'sci_id' || el.dataset.f === 'photo_url') render(); });
+        el.addEventListener('change', () => { p[el.dataset.f] = el.value; if (el.dataset.f === 'adresse' || el.dataset.f === 'ville') { const nv = fmtCaps(el.value); if (nv !== el.value) { p[el.dataset.f] = nv; el.value = nv; } } if (['adresse','code_postal','ville'].indexOf(el.dataset.f) !== -1) p.nom = p.adresse ? propLabel(p) : ''; scheduleSave(); if (el.dataset.f === 'sci_id' || el.dataset.f === 'photo_url' || el.dataset.f === 'bail_garantie_comp_type') render(); });
       });
       app.querySelectorAll('.doc-label').forEach((el,i) => {
         el.addEventListener('input', () => { p.documents[i].label = el.value; scheduleSave(); });
@@ -3887,6 +4098,27 @@ const menuToggle = document.getElementById('menu-toggle');
         tabEditMode = !tabEditMode;
         render();
       });
+
+      const bailCompleteBtn = document.getElementById('bail-complete-btn');
+      if (bailCompleteBtn) bailCompleteBtn.addEventListener('click', () => { tabEditMode = true; render(); });
+      if (openTab === 'bail' && tabEditMode) {
+        const refreshBailCalc = () => {
+          const st = bailState(p);
+          const o = document.getElementById('bail-fin-origin');
+          if (o && !p.bail_renouvele) o.innerHTML = st.fin ? 'Fin : <b>' + st.fin + '</b><div style="font-size:12px; color:#948B72;">calculée, se met à jour seule</div>' : '';
+          const r = document.getElementById('bail-fin-renew');
+          if (r) r.innerHTML = st.fin ? 'Nouvelle fin : <b>' + st.fin + '</b><div style="font-size:12px; color:#948B72;">calculée</div>' : '';
+          const t = document.getElementById('bail-total');
+          if (t) t.innerHTML = bailTotalHtml(p);
+        };
+        app.querySelectorAll('[data-f]').forEach(el => { el.addEventListener('input', refreshBailCalc); el.addEventListener('change', refreshBailCalc); });
+        app.querySelectorAll('.bl-seg').forEach(g => g.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+          const key = g.dataset.seg, v = b.dataset.segVal;
+          if (key === 'bail_conduit_extraction') p[key] = (v === 'true');
+          else p[key] = (p[key] === v) ? '' : v;
+          save(); render();
+        })));
+      }
 
       if (openTab === 'surface') {
         if (!p.surfaces) p.surfaces = [];
