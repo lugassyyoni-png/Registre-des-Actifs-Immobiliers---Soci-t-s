@@ -3010,6 +3010,10 @@ html, body {
   }
 
   function panelHtml(p, tab){
+    const h = panelHtmlRaw(p, tab);
+    return tab === 'generation' ? `<div class="bl-card"><div class="bl-t">Générer un document</div>${h}</div>` : h;
+  }
+  function panelHtmlRaw(p, tab){
     if (tab === 'identification') return identPanel(p);
     if (tab === 'financement') return creditPanel(p);
     if (tab === 'location') return locationPanel(p);
@@ -3037,7 +3041,7 @@ html, body {
             <button class="surf-del sans" data-index="${i}" title="Supprimer ce niveau" style="border:1px solid #DCD2B8; background:#FFFEFB; color:#B0452E; font-size:12px; cursor:pointer; padding:6px 9px; border-radius:7px; flex:0 0 auto;">✕</button>
           </div>
         `).join('');
-        return tabHeader() + `
+        return tabHeader() + `<div class="bl-card"><div class="bl-t">Niveaux</div>
           <datalist id="niveau-list-surface">
             <option value="RDC"><option value="Sous-sol"><option value="Étage"><option value="1er étage">
             <option value="Mezzanine"><option value="Cave"><option value="Réserve"><option value="Terrasse">
@@ -3053,23 +3057,23 @@ html, body {
           </div>
           <div class="gen-note">Coefficient préremplit selon le niveau (RDC 100%, sous-sol 30%, cave 25%, étage/mezzanine 50% — 100% si entrée indépendante) — à ajuster ligne par ligne.</div>
           ${legacyBlock}
-        `;
+        </div>`;
       }
       if (!hasSurfaces) {
         return tabHeader() + emptyAddHtml('Aucune surface renseignée.', 'Ajouter une surface', 'add-surf') + legacyBlock;
       }
-      const rows = (p.surfaces || []).map(r => {
+      const niv = (p.surfaces || []).map((r,i) => {
         const coefVal = parseNum(r.coef);
         const lotTantiemes = [r.lot ? `Lot ${esc(r.lot)}` : '', r.tantiemes ? `${esc(r.tantiemes)}` : ''].filter(Boolean).join(' · ');
-        return `<div class="id-field"><div class="id-label">${esc(r.niveau) || 'Niveau'} <span style="color:#B08D57;">(coef. ${formatSurface(coefVal===null?100:coefVal)}%)</span></div><div class="id-value">${formatSurface(parseNum(r.m2))} m²${lotTantiemes ? `<div style="font-size:11px; color:#948B72; font-weight:400; margin-top:2px;">${lotTantiemes}</div>` : ''}</div></div>`;
+        return `<div style="${i?'margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;':''}">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:14px;"><span style="color:#6E6650;">${esc(r.niveau) || 'Niveau'} <span style="color:#B08D57;">(coef. ${formatSurface(coefVal===null?100:coefVal)} %)</span></span><b>${formatSurface(parseNum(r.m2))} m²</b></div>
+          ${lotTantiemes ? `<div style="font-size:12px; color:#948B72; margin-top:2px;">${lotTantiemes}</div>` : ''}</div>`;
       }).join('');
-      return tabHeader() + `
-        <div class="id-card">
-          ${rows}
-          <div class="id-field" style="border-top:1px solid #DCD2B8; border-bottom:none; margin-top:2px; padding-top:13px;"><div class="id-label" style="color:#1C2333; font-weight:600;">Surface brute totale</div><div class="id-value" style="font-size:18px;">${formatSurface(brute)} m²</div></div>
-          <div class="id-field" style="border-bottom:none;"><div class="id-label" style="color:#1C2333; font-weight:600;">Surface pondérée</div><div class="id-value" style="font-size:18px; color:#B08D57;">${formatSurface(ponderee)} m²</div></div>
-        </div>
-      `;
+      return tabHeader() + `<div class="bl-g2" style="align-items:start;">
+        <div class="bl-card"><div class="bl-t">Surface totale</div>
+          <div><span class="bl-big">${formatSurface(brute)} m²</span> <span style="font-size:13px; color:#948B72;">brute</span></div>
+          <div style="margin-top:10px;"><span class="bl-big" style="color:#B08D57;">${formatSurface(ponderee)} m²</span> <span style="font-size:13px; color:#948B72;">pondérée</span></div></div>
+        <div class="bl-card"><div class="bl-t">Niveaux</div>${niv}</div></div>`;
     }
     if (tab === 'echeances') {
       // Un montant de taxe foncière n'a de sens que rattaché à une année précise
@@ -3087,47 +3091,45 @@ html, body {
             <button class="tf-hist-del" data-index="${realIndex}" title="Supprimer cette année" style="border:1px solid #DCD2B8; background:#FFFEFB; color:#B0452E; font-size:12px; padding:4px 8px; cursor:pointer; border-radius:6px;">✕</button>
           </div></div>
         `;}).join('') : `<div class="gen-note" style="margin-top:0;">Aucune année renseignée.</div>`;
-        return tabHeader() +
+        return tabHeader() + '<div class="bl-card"><div class="bl-t">Taxe foncière par année</div>' +
           (((p.taxe_fonciere_historique || []).length)
             ? `<button id="tf-add-year-btn" class="sans" style="margin-bottom:12px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; font-size:12.5px; padding:8px 14px; cursor:pointer; border-radius:8px;">+ Ajouter une année</button>` + rows
-            : `<div class="gen-note" style="margin-top:0;">Aucune année renseignée.</div><button id="tf-add-year-btn" class="sans" style="margin-bottom:12px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; font-size:12.5px; padding:8px 14px; cursor:pointer; border-radius:8px;">+ Ajouter une année</button>`);
+            : `<div class="gen-note" style="margin-top:0;">Aucune année renseignée.</div><button id="tf-add-year-btn" class="sans" style="margin-bottom:12px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; font-size:12.5px; padding:8px 14px; cursor:pointer; border-radius:8px;">+ Ajouter une année</button>`) + '</div>';
       }
       if (!historique.length) {
         return tabHeader() + emptyAddHtml('Aucune année renseignée.', 'Ajouter une année', 'tf-add-year-btn');
       }
-      const cards = historique.map(h => {
+      const lines = historique.map((h,i) => {
         const paid = !!h.date;
-        const dotColor = paid ? '#4C9A6A' : '#C9711F';
-        const textColor = paid ? '#2E6B48' : '#C9711F';
-        const bg = paid ? '#E4F0E7' : '#FBEAD3';
-        const label = paid ? ('Payée le ' + new Date(h.date).toLocaleDateString('fr-FR')) : 'Non payée';
-        return `
-        <div class="id-field">
-          <div class="id-label">${esc(h.annee)}</div>
-          <div class="id-value">
-            <div>${formatMoney(h.montant)}</div>
-            <div class="sans" style="display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:600; color:${textColor}; background:${bg}; padding:3px 9px 3px 7px; border-radius:20px; margin-top:5px;">
-              <span style="width:6px; height:6px; border-radius:50%; background:${dotColor}; display:inline-block; flex-shrink:0;"></span>${label}
-            </div>
-          </div>
-        </div>
-      `;}).join('');
-      return tabHeader() + `<div class="id-card">${cards}</div>`;
+        const badge = paid ? `<span class="bl-badge ok">Payée le ${new Date(h.date).toLocaleDateString('fr-FR')}</span>` : `<span class="bl-badge" style="background:#FBEAD3; color:#C9711F;">Non payée</span>`;
+        return `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; ${i?'margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;':''}">
+          <span class="bl-big" style="font-size:20px;">${esc(h.annee)}</span>
+          <span style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;"><b style="font-size:15px;">${formatMoney(h.montant)}</b>${badge}</span></div>`;
+      }).join('');
+      return tabHeader() + `<div class="bl-card"><div class="bl-t">Taxe foncière par année</div>${lines}</div>`;
     }
     if (tab === 'copro') {
       if (tabEditMode) {
-        return tabHeader() +
+        return tabHeader() + '<div class="bl-card"><div class="bl-t">Copropriété</div>' +
           fieldRow({key:'syndic_nom', label:'Syndic'}, p) +
           fieldRow({key:'syndic_contact', label:'Contact syndic'}, p) +
-          fieldRow({key:'charges_copro_trim', label:'Charges de copro (trimestre)'}, p) +
+          fieldRow({key:'charges_copro_trim', label:'Charges de copro (trimestre)'}, p) + '</div>' +
           chargesWarningHtml(p) + appelDiffHtml(p) + coproFacturesHtml(p);
       }
-      const cards = [
-        fieldCard({key:'syndic_nom', label:'Syndic'}, p),
-        fieldCard({key:'syndic_contact', label:'Contact syndic'}, p),
-        fieldCard({key:'charges_copro_trim', label:'Charges de copro (trimestre)', format: formatMoney}, p)
-      ].join('');
-      return tabHeader() + `<div class="id-card">${cards}</div>` + chargesWarningHtml(p) + appelDiffHtml(p) + coproFacturesHtml(p);
+      ensureCoproTrim(p);
+      const bk = k => !String(p[k]==null?'':p[k]).trim();
+      const an = coproAn(p);
+      const cSyn = (!bk('syndic_nom') || !bk('syndic_contact')) ? `<div class="bl-card"><div class="bl-t">Syndic</div>
+        ${!bk('syndic_nom') ? `<div class="bl-big" style="font-size:24px;">${esc(p.syndic_nom)}</div>` : ''}
+        ${!bk('syndic_contact') ? `<div style="font-size:14px; color:#6E6650; ${!bk('syndic_nom')?'margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;':''}">${esc(p.syndic_contact)}</div>` : ''}</div>` : '';
+      const cCh = !bk('charges_copro_trim') ? `<div class="bl-card"><div class="bl-t">Charges de copropriété</div>
+        <div><span class="bl-big">${formatMoney(p.charges_copro_trim)}</span> <span style="font-size:13px; color:#948B72;">par trimestre</span></div>
+        ${an ? `<div style="font-size:13px; color:#6E6650; margin-top:2px;">soit ${formatMoney(an)} par an</div>` : ''}</div>` : '';
+      const miss = [];
+      if (bk('syndic_nom')) miss.push('Syndic'); if (bk('syndic_contact')) miss.push('Contact syndic'); if (bk('charges_copro_trim')) miss.push('Charges de copro (trimestre)');
+      const todo = miss.length ? `<div class="bl-card bl-todo" style="margin-top:14px;"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;"><b style="font-size:14px;">${miss.length} information${miss.length>1?'s':''} à compléter</b><button id="bail-complete-btn" class="sans" style="border:1px solid #D9C98F; background:#FFFEFB; color:#1C2333; font-size:12px; padding:6px 12px; cursor:pointer; border-radius:8px;">Compléter</button></div>${miss.map(m=>`<span class="bl-chip">${esc(m)}</span>`).join('')}</div>` : '';
+      const two = (cSyn && cCh) ? `<div class="bl-g2" style="align-items:start;">${cSyn}${cCh}</div>` : (cSyn || cCh);
+      return tabHeader() + two + todo + chargesWarningHtml(p) + appelDiffHtml(p) + coproFacturesHtml(p);
     }
     if (tab === 'documents') {
       // Le bouton "Lire un document" (analyse automatique) est rendu ici,
@@ -3167,24 +3169,24 @@ html, body {
             <button class="doc-del" title="Supprimer">✕</button>
           </div>
         `;}).join('');
-        return lireDocBlock + tabHeader() + `
+        return lireDocBlock + tabHeader() + `<div class="bl-card"><div class="bl-t">Documents</div>
           <div class="col-head doc-head" aria-hidden="true"><span class="ch-docname">Nom du document</span><span class="ch-docfile">Fichier</span></div>
           <div id="docs-list">${docsHtml}</div>
           <button id="add-doc" style="margin-top:6px; font-family:-apple-system,sans-serif; font-size:12px; border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 12px; cursor:pointer; border-radius:7px;">+ Ajouter un document</button>
           <div class="gen-note">Uploadez un fichier par ligne — il est envoyé sur votre Google Drive et le lien est enregistré automatiquement.</div>
-        `;
+        </div>`;
       }
-      const cards = p.documents.map(d => {
-        let linkHtml = '—';
+      const lines = p.documents.map((d,i) => {
+        let linkHtml = '<span style="color:#948B72;">—</span>';
         if (d.lien) {
           const dl = driveDownloadUrl(d.lien);
           linkHtml = dl
-            ? `<a href="${esc(dl)}" style="color:#1C2333;">Télécharger ⬇</a>`
-            : `<a href="${esc(d.lien)}" target="_blank" style="color:#1C2333;">Ouvrir le lien ↗</a>`;
+            ? `<a href="${esc(dl)}" style="color:#8A6A2F; font-weight:600;">Télécharger ⬇</a>`
+            : `<a href="${esc(d.lien)}" target="_blank" rel="noopener" style="color:#8A6A2F; font-weight:600;">Ouvrir le lien ↗</a>`;
         }
-        return `<div class="id-field"><div class="id-label">${esc(d.label)||'Document'}</div><div class="id-value">${linkHtml}</div></div>`;
+        return `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; ${i?'margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;':''}"><span>${esc(d.label)||'Document'}</span><span>${linkHtml}</span></div>`;
       }).join('');
-      return lireDocBlock + tabHeader() + (p.documents.length ? `<div class="id-card">${cards}</div>` : emptyAddHtml('Aucun document.', 'Ajouter un document', 'add-doc'));
+      return lireDocBlock + tabHeader() + (p.documents.length ? `<div class="bl-card"><div class="bl-t">Documents</div>${lines}</div>` : emptyAddHtml('Aucun document.', 'Ajouter un document', 'add-doc'));
     }
     if (tab === 'generation') {
       const sci = scis.find(s => s.id === p.sci_id) || {};
