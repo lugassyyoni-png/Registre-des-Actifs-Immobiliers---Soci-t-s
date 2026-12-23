@@ -2299,6 +2299,80 @@ html, body {
     return tabHeader() + grid + todo;
   }
 
+
+  // ----- Onglet « Loyer » -----
+  const LOYER_FREQ = ['Mensuel à échoir','Mensuel à terme échu','Trimestriel à échoir','Trimestriel à terme échu','Annuel à échoir'];
+  function loyerPanel(p){
+    const blank = k => !String(p[k]==null?'':p[k]).trim();
+    const eur = (key, label, ph) => `<div class="bl-f"><div class="bl-l">${label}</div><input class="bl-in eur" data-f="${key}" value="${esc(p[key])}" ${ph?`placeholder="${esc(ph)}"`:''}><span class="bl-u">€</span></div>`;
+    const edit = tabEditMode;
+    // Carte Loyer
+    let loyerCard;
+    if (edit) {
+      loyerCard = `<div class="bl-card"><div class="bl-t">Loyer et charges</div>
+        ${eur('loyer','Loyer annuel HT','ex. 24 000')}
+        <div style="margin-top:12px;">${eur('charges_mensuelles','Charges mensuelles (provisions)','ex. 150')}</div>
+        <div style="margin-top:12px;"><div class="bl-l">Fréquence de paiement</div><select class="bl-in" data-f="echeance"><option value="" ${!p.echeance?'selected':''}>Non renseigné</option>${LOYER_FREQ.map(f=>`<option value="${esc(f)}" ${p.echeance===f?'selected':''}>${f}</option>`).join('')}</select></div>
+      </div>`;
+    } else {
+      const an = parseNum(p.loyer);
+      loyerCard = `<div class="bl-card"><div class="bl-t">Loyer et charges</div>
+        ${!blank('loyer') ? `<div><span class="bl-big">${formatMoney(p.loyer)}</span> <span style="font-size:13px; color:#948B72;">par an, HT</span></div>${an ? `<div style="font-size:13px; color:#6E6650; margin-top:2px;">soit ${formatMoney(defaultMonthlyLoyer(p))} par mois</div>` : ''}` : ''}
+        ${!blank('charges_mensuelles') ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">Provision sur charges</span><b>${formatMoney(p.charges_mensuelles)} / mois</b></div>` : ''}
+        ${!blank('echeance') ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">Paiement</span><b>${esc(p.echeance)}</b></div>` : ''}
+        <div style="font-size:12px; color:#948B72; margin-top:12px;">TVA à 20 % sur loyer + charges si le bail est assujetti (onglet Caractéristiques du bail).</div>
+      </div>`;
+    }
+    // Carte Révision
+    const hasRev = !blank('revision_indice_type') || !blank('revision_indice_valeur') || !blank('revision_date_prochaine');
+    let revBody;
+    if (edit) {
+      revBody = `
+        <div class="bl-g3" style="grid-template-columns:1fr 1fr; align-items:start;">
+          <div><div class="bl-l">Type d'indice</div><select class="bl-in" data-f="revision_indice_type">${[['','Non renseigné'],['ILC','ILC'],['ILAT','ILAT'],['ICC','ICC']].map(([v,l])=>`<option value="${v}" ${(p.revision_indice_type||'')===v?'selected':''}>${l}</option>`).join('')}</select></div>
+          <div><div class="bl-l">Prochaine révision</div><input class="bl-in" type="date" data-f="revision_date_prochaine" value="${esc(p.revision_date_prochaine)}"></div>
+          <div><div class="bl-l">Indice de base, valeur</div><input class="bl-in" data-f="revision_indice_valeur" value="${esc(p.revision_indice_valeur)}" placeholder="ex. 112,34"></div>
+          <div><div class="bl-l">Indice de base, trimestre</div><input class="bl-in" data-f="revision_indice_trimestre" value="${esc(p.revision_indice_trimestre)}" placeholder="ex. T2 2025"></div>
+        </div>
+        <button id="insee-lookup-btn" class="sans" style="margin-top:12px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; font-size:12.5px; padding:8px 14px; cursor:pointer; border-radius:8px;" ${inseeLookupBusy?'disabled':''}>${inseeLookupBusy ? 'Recherche en cours…' : "Chercher la valeur INSEE de l'indice de base"}</button>
+        ${inseeLookupError ? `<div class="gen-note" style="color:#B0452E;">${esc(inseeLookupError)}</div>` : ''}
+        ${inseeLookupResult ? `
+          <div style="margin-top:10px; border:1px solid #2E6B48; border-radius:10px; padding:14px;">
+            <div class="gen-note" style="margin-top:0;">Trouvé sur ${esc(inseeLookupResult.source)} : <b>${esc(inseeLookupResult.valeur)}</b> pour ${esc(formatTrimestreFr(inseeLookupResult.trimestre))}${inseeLookupResult.trimestreDeduit ? " (trimestre déduit de la date de prise d'effet du bail, à confirmer dans le texte du bail)" : ''}</div>
+            <div style="display:flex; gap:8px; margin-top:8px;">
+              <button id="insee-lookup-apply" class="sans" style="border:none; background:#2E6B48; color:#FBF7EE; font-size:13px; padding:9px 16px; cursor:pointer; border-radius:8px;">Appliquer</button>
+              <button id="insee-lookup-dismiss" class="sans" style="border:1px solid #DCD2B8; background:none; color:#1C2333; font-size:13px; padding:9px 16px; cursor:pointer; border-radius:8px;">Ignorer</button>
+            </div>
+          </div>` : ''}`;
+    } else {
+      const base = !blank('revision_indice_valeur') ? esc(p.revision_indice_valeur) + (p.revision_indice_trimestre ? ' (' + esc(p.revision_indice_trimestre) + ')' : '') : '';
+      const nxt = !blank('revision_date_prochaine') ? bailFmtIso(p.revision_date_prochaine) : '';
+      revBody = hasRev ? `
+        ${nxt ? `<div><span class="bl-big">${nxt}</span> <span style="font-size:13px; color:#948B72;">prochaine révision</span></div>` : ''}
+        ${!blank('revision_indice_type') ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">Indice</span><b>${esc(p.revision_indice_type)}</b></div>` : ''}
+        ${base ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">Indice de base</span><b>${base}</b></div>` : ''}` : `<div style="font-size:13px; color:#948B72;">Aucune révision paramétrée.</div>`;
+    }
+    const revForm = revisionFormOpen ? `
+      <div style="margin-top:12px; border:1px solid #EFE6CF; border-radius:10px; padding:12px;">
+        <div class="gen-note" style="margin-top:0;">Saisie manuelle de secours (la récupération automatique des indices n'a pas abouti) :</div>
+        <div class="row"><div class="k">Nouvel indice, valeur</div><div class="v"><input id="rev-new-indice-valeur" placeholder="ex. 115,02"></div></div>
+        <div class="row"><div class="k">Nouvel indice, trimestre</div><div class="v"><input id="rev-new-indice-trimestre" placeholder="ex. T2 2026"></div></div>
+        <div class="row"><div class="k">Nouveau loyer annuel HT</div><div class="v"><input id="rev-new-loyer" placeholder="ex. 24 552"></div></div>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <button id="revision-validate-btn" class="sans" style="border:none; background:#2E6B48; color:#FBF7EE; font-size:13px; padding:9px 16px; cursor:pointer; border-radius:8px;">Valider la révision</button>
+          <button id="revision-cancel-btn" class="sans" style="border:1px solid #DCD2B8; background:none; color:#1C2333; font-size:13px; padding:9px 16px; cursor:pointer; border-radius:8px;">Annuler</button>
+        </div>
+      </div>` : '';
+    const revCard = `<div class="bl-card"><div class="bl-t">Révision du loyer</div>${revBody}
+      <button id="revision-start-btn" class="sans" style="margin-top:14px; border:none; background:#1C2333; color:#FBF7EE; font-size:13px; padding:10px 18px; cursor:pointer; border-radius:8px;">Faire la révision du loyer</button>${revForm}</div>`;
+    const reg = renderLoyerRegistre(p).replace('margin-top:14px; padding-top:12px; border-top:1px solid #EDE4CC;','').replace(/<div class="sans" style="font-size:12px; color:#948B72; margin-bottom:8px;">Registre des loyers<\/div>/,'');
+    const miss = [];
+    if (blank('loyer')) miss.push('Loyer annuel HT'); if (blank('charges_mensuelles')) miss.push('Charges mensuelles'); if (blank('echeance')) miss.push('Fréquence de paiement');
+    if (blank('revision_indice_type')) miss.push("Type d'indice"); if (blank('revision_indice_valeur')) miss.push('Indice de base'); if (blank('revision_date_prochaine')) miss.push('Prochaine révision');
+    const todo = (!edit && miss.length) ? `<div class="bl-card bl-todo"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;"><b style="font-size:14px;">${miss.length} information${miss.length>1?'s':''} à compléter</b><button id="bail-complete-btn" class="sans" style="border:1px solid #D9C98F; background:#FFFEFB; color:#1C2333; font-size:12px; padding:6px 12px; cursor:pointer; border-radius:8px;">Compléter</button></div>${miss.map(m=>`<span class="bl-chip">${esc(m)}</span>`).join('')}</div>` : '';
+    return tabHeader() + `<div class="bl-g2" style="align-items:start;">${loyerCard}${revCard}</div>` + chargesWarningHtml(p) + `<div class="bl-card" style="margin-top:14px;"><div class="bl-t">Registre des loyers</div>${reg}</div>` + (todo ? `<div style="margin-top:14px;">${todo}</div>` : '');
+  }
+
   // ----- Onglet « Crédit » -----
   function creditHeadHtml(p, r){
     const eur = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00A0€';
@@ -2939,64 +3013,7 @@ html, body {
     if (tab === 'identification') return identPanel(p);
     if (tab === 'financement') return creditPanel(p);
     if (tab === 'location') return locationPanel(p);
-    if (tab === 'loyer') {
-      const top = fieldsPanel(p, [
-        { key: 'loyer', label: 'Loyer annuel HT', placeholder: 'ex. 24 000', format: formatMoney },
-        { key: 'charges_mensuelles', label: 'Charges mensuelles (provisions)', placeholder: 'ex. 50', format: formatMoney },
-        { key: 'echeance', label: 'Fréquence de paiement', type: 'select', options: [
-          ['', 'Non renseigné'],
-          ['Mensuel à échoir', 'Mensuel à échoir'],
-          ['Mensuel à terme échu', 'Mensuel à terme échu'],
-          ['Trimestriel à échoir', 'Trimestriel à échoir'],
-          ['Trimestriel à terme échu', 'Trimestriel à terme échu'],
-          ['Annuel à échoir', 'Annuel à échoir']
-        ] }
-      ]);
-      const tvaNote = `<div class="gen-note" style="margin-top:0;">TVA calculée automatiquement à 20 % sur loyer + charges si le bail est marqué "Assujetti" (onglet Caractéristiques du bail).</div>`;
-      const revisionSection = `
-        <div class="id-card" style="margin-top:14px;">
-          <div class="id-field"><div class="id-label">Type d'indice</div><div class="id-value">${p.revision_indice_type || '—'}</div></div>
-          <div class="id-field"><div class="id-label">Indice de base</div><div class="id-value">${p.revision_indice_valeur ? esc(p.revision_indice_valeur) + (p.revision_indice_trimestre ? ' (' + esc(p.revision_indice_trimestre) + ')' : '') : '—'}</div></div>
-          <div class="id-field"><div class="id-label">Prochaine révision</div><div class="id-value">${p.revision_date_prochaine ? new Date(p.revision_date_prochaine).toLocaleDateString('fr-FR') : '—'}</div></div>
-        </div>
-        ${tabEditMode ? `
-          <div class="row"><div class="k">Type d'indice</div><div class="v"><select data-f="revision_indice_type">
-            <option value="" ${!p.revision_indice_type?'selected':''}>Non renseigné</option>
-            <option value="ILC" ${p.revision_indice_type==='ILC'?'selected':''}>ILC</option>
-            <option value="ILAT" ${p.revision_indice_type==='ILAT'?'selected':''}>ILAT</option>
-            <option value="ICC" ${p.revision_indice_type==='ICC'?'selected':''}>ICC</option>
-          </select></div></div>
-          <div class="row"><div class="k">Indice de base — valeur</div><div class="v"><input data-f="revision_indice_valeur" value="${esc(p.revision_indice_valeur)}" placeholder="ex. 112,34"></div></div>
-          <div class="row"><div class="k">Indice de base — trimestre</div><div class="v"><input data-f="revision_indice_trimestre" value="${esc(p.revision_indice_trimestre)}" placeholder="ex. T2 2025"></div></div>
-          <div class="row"><div class="k">Date de prochaine révision</div><div class="v"><input type="date" data-f="revision_date_prochaine" value="${esc(p.revision_date_prochaine)}"></div></div>
-          <button id="insee-lookup-btn" class="sans" style="margin-top:4px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; font-size:12.5px; padding:8px 14px; cursor:pointer; border-radius:8px;" ${inseeLookupBusy?'disabled':''}>${inseeLookupBusy ? 'Recherche en cours…' : "Chercher la valeur INSEE de l'indice de base"}</button>
-          ${inseeLookupError ? `<div class="gen-note" style="color:#B0452E;">${esc(inseeLookupError)}</div>` : ''}
-          ${inseeLookupResult ? `
-            <div class="id-card" style="margin-top:10px; border:1px solid #2E6B48; border-radius:10px; padding:14px;">
-              <div class="gen-note" style="margin-top:0;">Trouvé sur ${esc(inseeLookupResult.source)} : <b>${esc(inseeLookupResult.valeur)}</b> pour ${esc(formatTrimestreFr(inseeLookupResult.trimestre))}${inseeLookupResult.trimestreDeduit ? ' (trimestre déduit de la date de prise d\'effet du bail — à confirmer dans le texte du bail, pas de trimestre explicite fourni)' : ''}. À valider avant application.</div>
-              <div style="display:flex; gap:8px; margin-top:8px;">
-                <button id="insee-lookup-apply" class="sans" style="border:none; background:#2E6B48; color:#FBF7EE; font-size:13px; padding:9px 16px; cursor:pointer; border-radius:8px;">Appliquer</button>
-                <button id="insee-lookup-dismiss" class="sans" style="border:1px solid #DCD2B8; background:none; color:#1C2333; font-size:13px; padding:9px 16px; cursor:pointer; border-radius:8px;">Ignorer</button>
-              </div>
-            </div>
-          ` : ''}
-        ` : ''}
-        <button id="revision-start-btn" class="sans" style="margin-top:10px; border:none; background:#1C2333; color:#FBF7EE; font-size:13px; padding:10px 18px; cursor:pointer; border-radius:8px;">Faire la révision du loyer</button>
-        ${revisionFormOpen ? `
-          <div class="id-card" style="margin-top:10px;">
-            <div class="gen-note" style="margin-top:0;">Saisie manuelle de secours (la récupération automatique des indices n'a pas abouti) :</div>
-            <div class="row"><div class="k">Nouvel indice — valeur</div><div class="v"><input id="rev-new-indice-valeur" placeholder="ex. 115,02"></div></div>
-            <div class="row"><div class="k">Nouvel indice — trimestre</div><div class="v"><input id="rev-new-indice-trimestre" placeholder="ex. T2 2026"></div></div>
-            <div class="row"><div class="k">Nouveau loyer annuel HT</div><div class="v"><input id="rev-new-loyer" placeholder="ex. 24 552"></div></div>
-            <div style="display:flex; gap:8px; margin-top:8px;">
-              <button id="revision-validate-btn" class="sans" style="border:none; background:#2E6B48; color:#FBF7EE; font-size:13px; padding:9px 16px; cursor:pointer; border-radius:8px;">Valider la révision</button>
-              <button id="revision-cancel-btn" class="sans" style="border:1px solid #DCD2B8; background:none; color:#1C2333; font-size:13px; padding:9px 16px; cursor:pointer; border-radius:8px;">Annuler</button>
-            </div>
-          </div>
-        ` : ''}
-      `;
-      return top + tvaNote + chargesWarningHtml(p) + renderLoyerRegistre(p) + revisionSection;
-    }
+    if (tab === 'loyer') return loyerPanel(p);
     if (tab === 'bail') return bailPanel(p);
     if (tab === 'surface') {
       const { brute, ponderee } = surfaceTotals(p);
