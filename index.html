@@ -703,6 +703,7 @@ html, body {
   let tabEditMode = false;
   let expandedLoyerYear = null;
   let expandedCreditYear = null;
+  let creditGroupOpen = { passe: false, futur: false };
   let genDocType = 'avis';
   let genPeriodType = null;
   let genYear = null;
@@ -2247,6 +2248,91 @@ html, body {
     return tabHeader() + parts.join('');
   }
 
+
+  // ----- Onglet « Crédit » -----
+  function creditHeadHtml(p, r){
+    const eur = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00A0€';
+    const MN = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+    const montant = parseNum(p.credit_montant);
+    const pct = (r.capital !== null && montant) ? Math.max(0, Math.min(100, Math.round((1 - r.capital / montant) * 1000) / 10)) : null;
+    const n = r.nbRestantes, ans = Math.floor(n / 12), mois = n % 12;
+    const reste = n ? 'il reste ' + [ans ? ans + (ans > 1 ? ' ans' : ' an') : '', mois ? mois + ' mois' : ''].filter(Boolean).join(' et ') : 'prêt terminé';
+    const fmtD = d => d.toLocaleDateString('fr-FR');
+    const dep = p.credit_date_depart ? bailFmtIso(p.credit_date_depart) : fmtD(r.debut);
+    const warn = r.unpaid.length ? `<div class="rest-warn">
+        <b>${r.unpaid.length} échéance${r.unpaid.length > 1 ? 's' : ''} passée${r.unpaid.length > 1 ? 's' : ''} non marquée${r.unpaid.length > 1 ? 's' : ''} payée${r.unpaid.length > 1 ? 's' : ''}</b>
+        (${r.unpaid.length > 6 ? esc(MN[parseInt(r.unpaid[0].m,10)-1] + ' ' + r.unpaid[0].y) + ' à ' + esc(MN[parseInt(r.unpaid[r.unpaid.length-1].m,10)-1] + ' ' + r.unpaid[r.unpaid.length-1].y)
+          : r.unpaid.map(u => esc(MN[parseInt(u.m,10)-1] + ' ' + u.y)).join(', ')}).
+        <a href="#" class="rest-goto" data-year="${esc(r.unpaid[0].y)}" data-month="${esc(r.unpaid[0].m)}">Les pointer dans le tableau</a>
+      </div>` : '';
+    return `<div class="bl-card rest-box">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
+        <div><div class="bl-t" style="margin-bottom:4px;">Restant à rembourser <span style="text-transform:none; letter-spacing:0; font-weight:400;">au ${fmtD(r.today)}</span></div><span class="bl-big rest-main">${r.capital === null ? '—' : eur(r.capital)}</span></div>
+        <div class="rest-line" style="text-align:right; font-size:13px; color:#6E6650;">Total à payer, ${r.assurance > 0 ? 'intérêts et assurance compris' : 'intérêts compris'}<br><b class="rest-sub" style="font-family:'Fraunces',Georgia,serif; font-size:20px; color:#B08D57;">${eur(r.total)}</b><div class="rest-note" style="font-size:12px; color:#948B72;">dont ${eur(r.interets)} d'intérêts${r.assurance > 0 ? ' et ' + eur(r.assurance) + ' d\'assurance' : ''} · ${n} échéance${n > 1 ? 's' : ''} à venir</div></div>
+      </div>
+      ${pct !== null ? `<div class="bl-bar"><div style="width:${pct}%; background:#2E6B48;"></div></div>` : ''}
+      <div class="bl-barl"><span>Départ ${dep}</span><span style="color:#6E6650; font-weight:600;">${pct !== null ? pct.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' % remboursé · ' : ''}${reste}</span><span>Fin ${fmtD(r.fin)} <span style="color:#948B72;">(d'après le tableau)</span></span></div>
+      ${warn}
+    </div>`;
+  }
+  function creditPanel(p){
+    const blank = k => !String(p[k]==null?'':p[k]).trim();
+    const r = creditRemaining(p);
+    if (tabEditMode) {
+      const eur = (key, label, ph) => `<div class="bl-f"><div class="bl-l">${label}</div><input class="bl-in eur" data-f="${key}" value="${esc(p[key])}" ${ph?`placeholder="${esc(ph)}"`:''}><span class="bl-u">€</span></div>`;
+      const txt = (key, label, ph, extra) => `<div><div class="bl-l">${label}</div><input class="bl-in" data-f="${key}" value="${esc(p[key])}" ${ph?`placeholder="${esc(ph)}"`:''} ${extra||''}></div>`;
+      return tabHeader() + `
+        <div class="bl-card"><label style="display:flex; align-items:center; gap:8px; font-size:13.5px; cursor:pointer;"><input type="checkbox" data-f="sans_credit" ${p.sans_credit?'checked':''} style="width:16px; height:16px;"> Sans crédit (bien payé comptant)</label></div>
+        ${p.sans_credit ? '' : `
+        <div class="bl-grid2" style="margin-bottom:14px;">
+          <div class="bl-card"><div class="bl-t">Le prêt</div>
+            <div class="bl-g2">${eur('credit_montant', 'Montant emprunté')}${txt('credit_duree_mois', 'Durée totale (mois)', 'ex. 240')}</div>
+            <div class="bl-g2" style="margin-top:12px;">${txt('credit_banque', 'Banque', '', 'list="banks-list"')}${txt('credit_numero', 'Numéro de prêt')}</div>
+            <div class="bl-g2" style="margin-top:12px;">${txt('credit_type_remboursement', 'Type de remboursement', 'ex. Constant')}<div><div class="bl-l">Date de départ du prêt</div><input class="bl-in" type="date" data-f="credit_date_depart" value="${esc(p.credit_date_depart)}"></div></div>
+          </div>
+          <div class="bl-card"><div class="bl-t">Mensualité et coût</div>
+            <div class="bl-g2">${eur('credit_mensualite', 'Mensualité (hors 1er mois ajusté)')}${txt('credit_taux', 'Taux débiteur (hors assurance)', 'ex. 3,48 %')}</div>
+            <div class="bl-g2" style="margin-top:12px;">${txt('credit_teg', 'TEG', 'ex. 3,74 %')}${eur('credit_frais_dossier', 'Frais de dossier')}</div>
+            <div class="bl-g2" style="margin-top:12px;">${eur('credit_frais_garantie', 'Frais de garantie')}${txt('credit_type_garantie', 'Type de garantie', 'ex. Hypothèque + caution')}</div>
+          </div>
+        </div>
+        ${renderCreditRegistre(p)}`}`;
+    }
+    if (p.sans_credit) {
+      return tabHeader() + `<div class="bl-card"><div class="bl-t">Crédit</div><div style="font-size:14px;">Bien payé comptant, sans crédit.</div></div><div class="gen-note">Ce bien est marqué « sans crédit » : mensualité et capital restant dû comptent pour 0 € dans la Vue d'ensemble, et aucune alerte crédit n'est affichée.</div>`;
+    }
+    const parts = [];
+    parts.push(r ? creditHeadHtml(p, r) : creditRemainingHtml(p));
+    const row = (label, valHtml, first) => `<div style="display:flex; justify-content:space-between; gap:12px; font-size:14px; margin-top:${first ? '12px; padding-top:10px; border-top:1px solid #EFE6CF' : '6px'};"><span style="color:#6E6650;">${label}</span><b style="text-align:right;">${valHtml}</b></div>`;
+    const dm = parseInt(p.credit_duree_mois, 10);
+    const dureeTxt = dm ? `sur ${dm} mois${dm % 12 === 0 ? ' (' + dm / 12 + ' an' + (dm / 12 > 1 ? 's' : '') + ')' : ''}` : '';
+    const rows1 = [];
+    if (!blank('credit_banque')) rows1.push(['Banque', esc(p.credit_banque)]);
+    if (!blank('credit_numero')) rows1.push(['Numéro de prêt', esc(p.credit_numero)]);
+    if (!blank('credit_type_remboursement')) rows1.push(['Type de remboursement', esc(p.credit_type_remboursement)]);
+    if (!blank('credit_date_depart')) rows1.push(['Départ du prêt', bailFmtIso(p.credit_date_depart) || esc(p.credit_date_depart)]);
+    const pretCard = (!blank('credit_montant') || dureeTxt || rows1.length) ? `<div class="bl-card"><div class="bl-t">Le prêt</div>
+        ${!blank('credit_montant') ? `<div><span class="bl-big">${bailMoneyHtml(p.credit_montant)}</span> <span style="font-size:13px; color:#948B72;">empruntés</span></div>` : ''}
+        ${dureeTxt ? `<div style="font-size:13px; color:#6E6650; margin-top:2px;">${dureeTxt}</div>` : ''}
+        ${rows1.map((x, i) => row(x[0], x[1], i === 0)).join('')}</div>` : '';
+    const rows2 = [];
+    if (!blank('credit_taux')) rows2.push(['Taux débiteur (hors assurance)', esc(p.credit_taux)]);
+    if (!blank('credit_teg')) rows2.push(['TEG', esc(p.credit_teg)]);
+    if (!blank('credit_frais_dossier')) rows2.push(['Frais de dossier', bailMoneyHtml(p.credit_frais_dossier)]);
+    if (!blank('credit_frais_garantie')) rows2.push(['Frais de garantie', bailMoneyHtml(p.credit_frais_garantie)]);
+    if (!blank('credit_type_garantie')) rows2.push(['Type de garantie', esc(p.credit_type_garantie)]);
+    const coutCard = (!blank('credit_mensualite') || rows2.length) ? `<div class="bl-card"><div class="bl-t">Mensualité et coût</div>
+        ${!blank('credit_mensualite') ? `<div><span class="bl-big">${bailMoneyHtml(p.credit_mensualite)}</span> <span style="font-size:13px; color:#948B72;">/ mois</span></div><div style="font-size:13px; color:#6E6650; margin-top:2px;">hors 1er mois ajusté</div>` : ''}
+        ${rows2.map((x, i) => row(x[0], x[1], i === 0)).join('')}</div>` : '';
+    if (pretCard && coutCard) parts.push(`<div class="bl-grid2" style="margin-bottom:14px;">${pretCard}${coutCard}</div>`);
+    else if (pretCard || coutCard) parts.push(pretCard || coutCard);
+    const miss = [];
+    [['credit_banque','Banque'],['credit_numero','Numéro de prêt'],['credit_montant','Montant emprunté'],['credit_duree_mois','Durée du prêt'],['credit_type_remboursement','Type de remboursement'],['credit_taux','Taux débiteur'],['credit_teg','TEG'],['credit_date_depart','Date de départ'],['credit_mensualite','Mensualité'],['credit_frais_dossier','Frais de dossier'],['credit_frais_garantie','Frais de garantie'],['credit_type_garantie','Type de garantie']].forEach(([k,l]) => { if (blank(k)) miss.push(l); });
+    if (miss.length) parts.push(`<div class="bl-card bl-todo"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;"><b style="font-size:14px;">${miss.length} information${miss.length>1?'s':''} à compléter</b><button id="bail-complete-btn" class="sans" style="border:1px solid #D9C98F; background:#FFFEFB; color:#1C2333; font-size:12px; padding:6px 12px; cursor:pointer; border-radius:8px;">Compléter</button></div>${miss.map(m=>`<span class="bl-chip">${esc(m)}</span>`).join('')}</div>`);
+    parts.push(renderCreditRegistre(p));
+    return tabHeader() + parts.join('');
+  }
+
   function fieldsPanel(p, fields){
     const normalFields = fields.filter(f=>f.type!=='textarea');
     const textFields = fields.filter(f=>f.type==='textarea');
@@ -2513,7 +2599,7 @@ html, body {
     const unpaid = rows.filter(r => r.due < today && r.e.statut !== 'verse');
     // Si l'échéance dépasse capital + intérêts (assurance emprunteur comprise dans la mensualité), on le dit et on chiffre l'assurance.
     const assurance = Math.round(future.reduce((t, r) => (r.cap !== null && r.int !== null && r.mens - r.cap - r.int > 0.05) ? t + (r.mens - r.cap - r.int) : t, 0) * 100) / 100;
-    return { capital, total, interets, assurance, nbRestantes: future.length, unpaid, today };
+    return { capital, total, interets, assurance, nbRestantes: future.length, unpaid, today, debut: rows[0].due, fin: rows[rows.length-1].due };
   }
   function creditRemainingHtml(p){
     const r = creditRemaining(p);
@@ -2548,7 +2634,7 @@ html, body {
   function renderCreditRegistre(p){
     if (!p.credit_registre) p.credit_registre = {};
     const years = Object.keys(p.credit_registre).sort();
-    const yearBlocks = years.map(y => {
+    const yearBlockList = years.map(y => {
       const monthsObj = p.credit_registre[y];
       const monthKeys = Object.keys(monthsObj).sort();
       const nbPaye = monthKeys.filter(mm => monthsObj[mm].statut==='verse').length;
@@ -2585,10 +2671,40 @@ html, body {
         </div>
         ${expanded ? `<div class="col-head cc" aria-hidden="true"><span class="ch-label">Mois</span><span class="ch-fig">Mensualité</span><span class="ch-fig">Capital</span><span class="ch-fig">Intérêts</span><span class="ch-fig">CRD</span><span class="ch-statut">Statut</span><span class="ch-date">Date de paiement</span><span class="col-spacer"></span></div><div class="loyer-months">${monthsHtml}</div>` : ''}
       `;
-    }).join('');
+    });
+    // Regroupement : années entièrement payées / années à venir, repliées sur une ligne.
+    // Une année avec une échéance passée non payée, l'année en cours et l'année ouverte restent visibles.
+    const nowD = new Date(); nowD.setDate(1); nowD.setHours(0,0,0,0);
+    const kindOf = y => {
+      if (expandedCreditYear === y) return 'vis';
+      const mo = p.credit_registre[y], ks = Object.keys(mo), yr = parseInt(y, 10), cur = nowD.getFullYear();
+      if (!ks.length) return 'vis';
+      if (yr < cur && ks.every(k => mo[k].statut === 'verse')) return 'passe';
+      if (yr > cur && ks.every(k => mo[k].statut !== 'verse')) return 'futur';
+      return 'vis';
+    };
+    const kinds = {}; years.forEach(y => { kinds[y] = kindOf(y); });
+    const grpHead = (key, list, label, tone) => {
+      const open = creditGroupOpen[key];
+      const a = list[0], b = list[list.length-1];
+      const rng = list.length === 1 ? a : (parseInt(b,10) - parseInt(a,10) + 1 === list.length ? a + ' à ' + b : list.length + ' années');
+      return `<div class="loyer-year-head" data-credit-group="${key}" style="cursor:pointer;"><span>${open ? '▾' : '▸'} ${rng} · ${list.length} année${list.length > 1 ? 's' : ''}</span><span class="loyer-year-count" style="${tone ? 'color:' + tone + ';' : ''}">${label}</span></div>`;
+    };
+    const passeList = years.filter(y => kinds[y] === 'passe'), futurList = years.filter(y => kinds[y] === 'futur');
+    let yearBlocks = '';
+    years.forEach((y, idx) => {
+      const k = kinds[y];
+      if (k === 'passe' && passeList.length) {
+        if (y === passeList[0]) yearBlocks += grpHead('passe', passeList, 'toutes payées', '#2E6B48');
+        if (creditGroupOpen.passe) yearBlocks += yearBlockList[idx];
+      } else if (k === 'futur' && futurList.length) {
+        if (y === futurList[0]) yearBlocks += grpHead('futur', futurList, 'à venir');
+        if (creditGroupOpen.futur) yearBlocks += yearBlockList[idx];
+      } else yearBlocks += yearBlockList[idx];
+    });
     return `
-      <div style="margin-top:14px; padding-top:12px; border-top:1px solid #EDE4CC;">
-        <div class="sans" style="font-size:12px; color:#948B72; margin-bottom:8px;">Tableau d'amortissement</div>
+      <div class="bl-card">
+        <div class="bl-t">Tableau d'amortissement</div>
         ${yearBlocks || '<div class="gen-note" style="margin-top:0;">Aucune donnée d\'amortissement pour l\'instant.</div>'}
         <button id="add-credit-year" class="sans" style="margin-top:8px; font-size:12px; border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 12px; cursor:pointer; border-radius:7px;">+ Ajouter une année</button>
       </div>
@@ -2771,28 +2887,7 @@ html, body {
 
   function panelHtml(p, tab){
     if (tab === 'identification') return identPanel(p);
-    if (tab === 'financement') {
-      const sansField = { key: 'sans_credit', label: 'Crédit', type: 'checkbox', checkboxLabel: 'Sans crédit (bien payé comptant)' };
-      if (p.sans_credit) {
-        return fieldsPanel(p, [sansField]) + `<div class="gen-note">Ce bien est marqué « sans crédit » : mensualité et capital restant dû comptent pour 0 € dans la Vue d'ensemble, et aucune alerte crédit n'est affichée. Décochez la case pour saisir un prêt.</div>`;
-      }
-      const top = fieldsPanel(p, [
-        sansField,
-        { key: 'credit_banque', label: 'Banque', list: 'banks-list' },
-        { key: 'credit_numero', label: 'Numéro de prêt' },
-        { key: 'credit_montant', label: 'Montant emprunté', format: formatMoney },
-        { key: 'credit_duree_mois', label: 'Durée totale (mois)' },
-        { key: 'credit_type_remboursement', label: 'Type de remboursement', placeholder: 'ex. Constant' },
-        { key: 'credit_taux', label: 'Taux débiteur (hors assurance)', placeholder: 'ex. 3,48 %' },
-        { key: 'credit_teg', label: 'TEG', placeholder: 'ex. 3,74 %' },
-        { key: 'credit_date_depart', label: 'Date de départ du prêt', type: 'date' },
-        { key: 'credit_mensualite', label: 'Mensualité (hors 1er mois ajusté)', format: formatMoney },
-        { key: 'credit_frais_dossier', label: 'Frais de dossier', format: formatMoney },
-        { key: 'credit_frais_garantie', label: 'Frais de garantie', format: formatMoney },
-        { key: 'credit_type_garantie', label: 'Type de garantie', placeholder: 'ex. Hypothèque + caution personnelle' }
-      ]);
-      return creditRemainingHtml(p) + top + renderCreditRegistre(p);
-    }
+    if (tab === 'financement') return creditPanel(p);
     if (tab === 'location') {
       return fieldsPanel(p, [
         { key: 'locataire_nom', label: 'Identité / raison sociale' },
@@ -3914,7 +4009,7 @@ const menuToggle = document.getElementById('menu-toggle');
     });
 
     app.querySelectorAll('.index-item').forEach(el => {
-            el.addEventListener('click', () => { selectedId = el.dataset.id; touchedPropertyIds.add(selectedId); selectedSciId = properties.find(x=>x.id===el.dataset.id).sci_id; viewMode = 'detail'; openTab = null; tabEditMode = false; expandedLoyerYear = null; expandedCreditYear = null; genPeriodType = null; genYear = null; genMonth = null; genQuarter = null; genMessage = ''; genDraftUrl = null; revisionFormOpen = false; docAnalysisResult = null; docAnalysisError = ''; docUploadError = ''; inseeLookupResult = null; inseeLookupError = ''; mobileSidebarOpen = false; render(); });
+            el.addEventListener('click', () => { selectedId = el.dataset.id; touchedPropertyIds.add(selectedId); selectedSciId = properties.find(x=>x.id===el.dataset.id).sci_id; viewMode = 'detail'; openTab = null; tabEditMode = false; expandedLoyerYear = null; expandedCreditYear = null; creditGroupOpen = { passe: false, futur: false }; genPeriodType = null; genYear = null; genMonth = null; genQuarter = null; genMessage = ''; genDraftUrl = null; revisionFormOpen = false; docAnalysisResult = null; docAnalysisError = ''; docUploadError = ''; inseeLookupResult = null; inseeLookupError = ''; mobileSidebarOpen = false; render(); });
     });
 
     bindIncLinks(app);
@@ -3955,7 +4050,7 @@ const menuToggle = document.getElementById('menu-toggle');
     });
 
     app.querySelectorAll('.tab-btn').forEach(el => {
-      el.addEventListener('click', () => { openTab = (openTab === el.dataset.tab) ? null : el.dataset.tab; tabEditMode = false; expandedLoyerYear = null; expandedCreditYear = null; docAnalysisResult = null; docAnalysisError = ''; docUploadError = ''; inseeLookupResult = null; inseeLookupError = ''; render(); });
+      el.addEventListener('click', () => { openTab = (openTab === el.dataset.tab) ? null : el.dataset.tab; tabEditMode = false; expandedLoyerYear = null; expandedCreditYear = null; creditGroupOpen = { passe: false, futur: false }; docAnalysisResult = null; docAnalysisError = ''; docUploadError = ''; inseeLookupResult = null; inseeLookupError = ''; render(); });
     });
 
     const addToggle = document.getElementById('add-toggle');
@@ -4720,6 +4815,9 @@ const menuToggle = document.getElementById('menu-toggle');
       });
 
       if (openTab === 'financement') {
+        app.querySelectorAll('[data-credit-group]').forEach(el => {
+          el.addEventListener('click', () => { creditGroupOpen[el.dataset.creditGroup] = !creditGroupOpen[el.dataset.creditGroup]; render(); });
+        });
         app.querySelectorAll('[data-credit-year-toggle]').forEach(el => {
           el.addEventListener('click', () => { expandedCreditYear = (expandedCreditYear === el.dataset.creditYearToggle) ? null : el.dataset.creditYearToggle; render(); });
         });
