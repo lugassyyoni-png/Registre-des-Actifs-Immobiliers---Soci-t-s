@@ -3040,7 +3040,7 @@ html, body {
             <span class="sfw" data-l="Coef. %" style="flex:0 0 70px;"><input type="text" class="surf-coef sans" inputmode="decimal" placeholder="100" value="${(r.coef===undefined||r.coef===null)?'':esc(r.coef)}" style="width:100%; box-sizing:border-box;  font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;"></span>
             <span class="sans" style="font-size:11px; color:#948B72; flex:0 0 12px;">%</span>
             <span class="sfw" data-l="N° lot" style="flex:0 0 80px;"><input type="text" class="surf-lot sans" placeholder="N° lot" value="${esc(r.lot)}" style="width:100%; box-sizing:border-box;  font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;"></span>
-            <span class="sfw" data-l="Tantièmes" style="flex:0 0 150px;"><input type="text" class="surf-tantiemes sans" placeholder="Tantièmes (ex. 125/10000e)" value="${esc(r.tantiemes)}" style="width:100%; box-sizing:border-box;  font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;"></span>
+            <span class="sfw" data-l="Tantièmes" style="flex:0 0 200px;"><input type="text" class="surf-tantiemes sans" placeholder="ex. 125/10000e" value="${esc(r.tantiemes)}" style="width:100%; box-sizing:border-box;  font-size:13px; padding:7px 9px; border:1px solid #DCD2B8; background:#FFFEFB; color:#1C2333; border-radius:7px;"></span>
             <button class="surf-del sans" data-index="${i}" title="Supprimer ce niveau" style="border:1px solid #DCD2B8; background:#FFFEFB; color:#B0452E; font-size:12px; cursor:pointer; padding:6px 9px; border-radius:7px; flex:0 0 auto;">✕</button>
           </div>
         `).join('');
@@ -3050,7 +3050,7 @@ html, body {
             <option value="Mezzanine"><option value="Cave"><option value="Réserve"><option value="Terrasse">
           </datalist>
           <div class="sans surf-head" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px; font-size:10.5px; color:#948B72; text-transform:uppercase; letter-spacing:.3px;">
-            <div style="flex:1 1 150px;">Niveau</div><div style="flex:0 0 90px;">m²</div><div style="flex:0 0 70px;">Coef. %</div><div style="flex:0 0 12px;"></div><div style="flex:0 0 80px;">N° lot</div><div style="flex:0 0 150px;">Tantièmes</div><div style="flex:0 0 35px;"></div>
+            <div style="flex:1 1 150px;">Niveau</div><div style="flex:0 0 90px;">m²</div><div style="flex:0 0 70px;">Coef. %</div><div style="flex:0 0 12px;"></div><div style="flex:0 0 80px;">N° lot</div><div style="flex:0 0 200px;">Tantièmes</div><div style="flex:0 0 35px;"></div>
           </div>
           <div id="surf-rows">${rowsHtml}</div>
           <button id="add-surf" class="sans" style="margin-top:4px; font-size:12px; border:1px dashed #C9BFA8; background:none; color:#948B72; cursor:pointer; padding:8px 12px; border-radius:8px; width:100%; text-align:left;">+ Ajouter un niveau</button>
