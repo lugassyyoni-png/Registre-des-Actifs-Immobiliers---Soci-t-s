@@ -891,7 +891,7 @@ html, body {
       bail_destination:'', bail_conduit_extraction: false,
       bail_surface:'', bail_tva:'',
       taxe_fonciere_montant:'', taxe_fonciere_historique: [],
-      assurance_nom:'', assurance_police:'', assurance_date:'', assurance_recurrence:'', syndic_nom:'', syndic_contact:'', charges_copro:'', charges_copro_trim:'', copro_factures: [], copro_annees: [], copro_dossier_id: '',
+      assurance_nom:'', assurance_police:'', assurance_date:'', assurance_recurrence:'', syndic_nom:'', syndic_contact:'', syndic_email:'', syndic_telephone:'', charges_copro:'', charges_copro_trim:'', copro_factures: [], copro_annees: [], copro_dossier_id: '',
       surfaces: [],
       documents:[] };
   }
@@ -1842,6 +1842,18 @@ html, body {
   const coproYearToggle = {};
   let coproOpenRow = null;
 
+  // Ancien champ unique « Contact syndic » : on en extrait l'email et le téléphone dans leurs propres champs
+  // (le reste du texte, par ex. un nom, reste dans « Interlocuteur »). Sans effet si les nouveaux champs sont déjà remplis.
+  function syndicMigrate(p){
+    const old = String(p.syndic_contact || '').trim();
+    if (!old || String(p.syndic_email || '').trim() || String(p.syndic_telephone || '').trim()) return;
+    let rest = old;
+    const em = rest.match(/[^\s@·,;|]+@[^\s@·,;|]+\.[^\s@·,;|]+/);
+    if (em) { p.syndic_email = em[0]; rest = rest.replace(em[0], ' '); }
+    const tel = rest.match(/(\+?\d[\d .\-]{7,}\d)/);
+    if (tel) { p.syndic_telephone = tel[1].trim(); rest = rest.replace(tel[1], ' '); }
+    if (em || tel) p.syndic_contact = rest.replace(/\b(tel|tél|téléphone|mail|email|e-mail)\b\s*[:.]?/gi, ' ').replace(/[·|,;]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
   function coproFacturesHtml(p){
     const list = (p.copro_factures || []).slice().sort((a,b) => (b.echeance || b.date || '').localeCompare(a.echeance || a.date || ''));
     const aPayer = list.filter(f => f.statut !== 'paye');
@@ -3112,24 +3124,37 @@ html, body {
       return tabHeader() + `<div class="bl-card"><div class="bl-t">Taxe foncière par année</div>${lines}</div>`;
     }
     if (tab === 'copro') {
+      syndicMigrate(p);
       if (tabEditMode) {
         return tabHeader() + '<div class="bl-card"><div class="bl-t">Copropriété</div>' +
           fieldRow({key:'syndic_nom', label:'Syndic'}, p) +
-          fieldRow({key:'syndic_contact', label:'Contact syndic'}, p) +
+          (String(p.syndic_contact||'').trim() ? fieldRow({key:'syndic_contact', label:'Interlocuteur'}, p) : '') +
+          fieldRow({key:'syndic_telephone', label:'Téléphone syndic'}, p) +
+          fieldRow({key:'syndic_email', label:'Email syndic'}, p) +
           fieldRow({key:'charges_copro_trim', label:'Charges de copro (trimestre)'}, p) + '</div>' +
           chargesWarningHtml(p) + appelDiffHtml(p) + coproFacturesHtml(p);
       }
       ensureCoproTrim(p);
       const bk = k => !String(p[k]==null?'':p[k]).trim();
       const an = coproAn(p);
-      const cSyn = (!bk('syndic_nom') || !bk('syndic_contact')) ? `<div class="bl-card"><div class="bl-t">Syndic</div>
-        ${!bk('syndic_nom') ? `<div class="bl-big" style="font-size:24px;">${esc(p.syndic_nom)}</div>` : ''}
-        ${!bk('syndic_contact') ? `<div style="font-size:14px; color:#6E6650; ${!bk('syndic_nom')?'margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;':''}">${esc(p.syndic_contact)}</div>` : ''}</div>` : '';
+      const cpb = v => `<button type="button" class="copy-field-btn" data-copy-value="${esc(v)}" data-copy-label="Copier" title="Copier" style="border:1px solid #DCD2B8; background:#FFFEFB; cursor:pointer; font-size:12px; color:#6E6650; padding:5px 10px; border-radius:7px; margin-left:8px;">Copier</button>`;
+      const hasSyn = !bk('syndic_nom') || !bk('syndic_contact') || !bk('syndic_email') || !bk('syndic_telephone');
+      const sParts = [];
+      if (!bk('syndic_contact')) sParts.push({txt: p.syndic_contact});
+      if (!bk('syndic_telephone')) sParts.push({label: 'Téléphone', v: p.syndic_telephone});
+      if (!bk('syndic_email')) sParts.push({label: 'Email', v: p.syndic_email});
+      const sRows = sParts.map((x, i) => {
+        const sep = (i > 0 || !bk('syndic_nom')) ? `margin-top:${i>0?10:12}px; padding-top:10px; border-top:1px solid #EFE6CF;` : '';
+        if (x.txt) return `<div style="font-size:14px; color:#6E6650; ${sep}">${esc(x.txt)}</div>`;
+        return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px; ${sep}"><span style="color:#6E6650;">${x.label}</span><span><b style="word-break:break-all;">${esc(x.v)}</b>${cpb(x.v)}</span></div>`;
+      }).join('');
+      const cSyn = hasSyn ? `<div class="bl-card"><div class="bl-t">Syndic</div>
+        ${!bk('syndic_nom') ? `<div class="bl-big" style="font-size:24px;">${esc(p.syndic_nom)}</div>` : ''}${sRows}</div>` : '';
       const cCh = !bk('charges_copro_trim') ? `<div class="bl-card"><div class="bl-t">Charges de copropriété</div>
         <div><span class="bl-big">${formatMoney(p.charges_copro_trim)}</span> <span style="font-size:13px; color:#948B72;">par trimestre</span></div>
         ${an ? `<div style="font-size:13px; color:#6E6650; margin-top:2px;">soit ${formatMoney(an)} par an</div>` : ''}</div>` : '';
       const miss = [];
-      if (bk('syndic_nom')) miss.push('Syndic'); if (bk('syndic_contact')) miss.push('Contact syndic'); if (bk('charges_copro_trim')) miss.push('Charges de copro (trimestre)');
+      if (bk('syndic_nom')) miss.push('Syndic'); if (bk('syndic_telephone')) miss.push('Téléphone syndic'); if (bk('syndic_email')) miss.push('Email syndic'); if (bk('charges_copro_trim')) miss.push('Charges de copro (trimestre)');
       const todo = miss.length ? `<div class="bl-card bl-todo" style="margin-top:14px;"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;"><b style="font-size:14px;">${miss.length} information${miss.length>1?'s':''} à compléter</b><button id="bail-complete-btn" class="sans" style="border:1px solid #D9C98F; background:#FFFEFB; color:#1C2333; font-size:12px; padding:6px 12px; cursor:pointer; border-radius:8px;">Compléter</button></div>${miss.map(m=>`<span class="bl-chip">${esc(m)}</span>`).join('')}</div>` : '';
       const two = (cSyn && cCh) ? `<div class="bl-g2" style="align-items:start;">${cSyn}${cCh}</div>` : (cSyn || cCh);
       return tabHeader() + two + todo + chargesWarningHtml(p) + appelDiffHtml(p) + coproFacturesHtml(p);
