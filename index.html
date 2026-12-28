@@ -1561,6 +1561,37 @@ html, body {
       date_creation: /^\d{4}-\d{2}-\d{2}$/.test(x.date_creation || '') ? x.date_creation : ''
     };
   }
+  // Saisie d'un SIREN : l'annuaire public remplit tout seul les champs vides (jamais d'écrasement sans clic).
+  function bindSirenAutofill(sirenInp, slot, attr, map){
+    if (!sirenInp || !slot) return;
+    const box = (bg, bd, col, inner) => `<div class="sans" style="margin-top:8px; padding:10px 12px; background:${bg}; border:1px solid ${bd}; border-radius:10px; font-size:13px; color:${col}; line-height:1.45;">${inner}</div>`;
+    const grab = key => document.querySelector('[' + attr + '="' + key + '"]');
+    const setF = (key, val) => { const el = grab(key); if (el) { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } };
+    let seq = 0;
+    sirenInp.addEventListener('input', async () => {
+      const digits = sirenInp.value.replace(/\D/g, '');
+      const my = ++seq;
+      if (digits.length !== 9) { slot.innerHTML = ''; return; }
+      slot.innerHTML = box('#FBF6E8', '#E7DAB0', '#6B5F3C', 'Recherche de l\u2019entreprise…');
+      let r = null, failed = false;
+      try { r = await fetchSciFromRegistry(digits); } catch (e) { failed = true; }
+      if (my !== seq) return;
+      if (failed) { slot.innerHTML = box('#FBF6E8', '#E7DAB0', '#6B5F3C', 'Recherche indisponible pour le moment. Vous pouvez saisir à la main.'); return; }
+      if (!r) { slot.innerHTML = box('#FBF3DE', '#E7DAB0', '#6B5F3C', 'Aucune entreprise trouvée pour ce SIREN. Vérifiez les 9 chiffres.'); return; }
+      const conflicts = [];
+      Object.keys(map).forEach(key => {
+        const val = r[map[key]]; const el = grab(key);
+        if (!val || !el) return;
+        if (!String(el.value || '').trim()) setF(key, val);
+        else if (String(el.value).trim() !== String(val).trim()) conflicts.push([key, val]);
+      });
+      let html = `✓ Rempli depuis l\u2019annuaire : <b>${esc(r.nom)}</b>`;
+      if (conflicts.length) html += `<div style="margin-top:6px;">Certains champs étaient déjà remplis et n\u2019ont pas été touchés. <button type="button" id="siren-replace" style="border:1px solid #2E6B48; background:#FFFEFB; color:#2E6B48; font-size:12.5px; padding:5px 12px; border-radius:8px; cursor:pointer; margin-left:4px;">Les remplacer</button></div>`;
+      slot.innerHTML = box('#E4F0E7', '#BFD8C6', '#2E6B48', html);
+      const rep = document.getElementById('siren-replace');
+      if (rep) rep.addEventListener('click', () => { conflicts.forEach(([key, val]) => setF(key, val)); slot.innerHTML = box('#E4F0E7', '#BFD8C6', '#2E6B48', '✓ Champs remplacés par ceux de l\u2019annuaire.'); });
+    });
+  }
   // ---- Associés d'une SCI : une ligne par associé, nom + pourcentage (stocké en texte « Nom — 50 % ») ----
   function parseAssocies(txt){
     return String(txt || '').split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
@@ -2291,7 +2322,7 @@ html, body {
       return tabHeader() + `<div class="bl-g2" style="align-items:start;">
         <div class="bl-card"><div class="bl-t">Société</div>
           <div class="bl-l">Raison sociale</div><input class="bl-in" data-f="locataire_nom" value="${esc(p.locataire_nom)}" placeholder="ex. Société Exemple">
-          ${txt('locataire_siren','SIREN','ex. 350 196 135')}
+          ${txt('locataire_siren','SIREN','ex. 350 196 135')}<div id="loc-siren-slot"></div>
           ${txt('locataire_contact','Adresse','ex. 12 rue du Commerce, 75011 Paris')}
         </div>
         <div class="bl-card"><div class="bl-t">Contact</div>
@@ -2326,7 +2357,7 @@ html, body {
     const miss = [];
     if (blank('locataire_nom')) miss.push('Raison sociale'); if (blank('locataire_siren')) miss.push('SIREN'); if (blank('locataire_contact')) miss.push('Adresse');
     if (!who) miss.push('Prénom et nom du contact'); if (blank('locataire_email')) miss.push('Email'); if (blank('locataire_telephone')) miss.push('Téléphone');
-    const grid = parts.length === 2 ? `<div class="bl-g2" style="align-items:start;">${parts.join('')}</div>` : parts.join('');
+    const grid = parts.length === 2 ? `<div class="bl-g2" style="align-items:stretch;">${parts.join('')}</div>` : parts.join('');
     const todo = miss.length ? `<div class="bl-card bl-todo"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;"><b style="font-size:14px;">${miss.length} information${miss.length>1?'s':''} à compléter</b><button id="bail-complete-btn" class="sans" style="border:1px solid #D9C98F; background:#FFFEFB; color:#1C2333; font-size:12px; padding:6px 12px; cursor:pointer; border-radius:8px;">Compléter</button></div>${miss.map(m=>`<span class="bl-chip">${esc(m)}</span>`).join('')}</div>` : '';
     return tabHeader() + grid + todo;
   }
@@ -3588,7 +3619,7 @@ html, body {
     const items = properties.filter(p => p.sci_id === sci.id);
 
     const identityContent = sciEditMode ? `
-      <div class="row"><div class="k">SIREN</div><div class="v"><input data-sf="siren" value="${esc(sci.siren)}" placeholder="ex. 123 456 789"></div></div>
+      <div class="row"><div class="k">SIREN</div><div class="v"><input data-sf="siren" value="${esc(sci.siren)}" placeholder="ex. 123 456 789"><div id="sci-siren-slot"></div></div></div>
       <div class="row"><div class="k">Adresse du siège</div><div class="v"><input data-sf="adresse_siege" value="${esc(sci.adresse_siege)}"></div></div>
       <div class="row"><div class="k">Gérant</div><div class="v"><input data-sf="gerant" value="${esc(sci.gerant)}"></div></div>
       <div class="row"><div class="k">Date de création</div><div class="v"><input type="date" data-sf="date_creation" value="${esc(sci.date_creation)}"></div></div>
@@ -4228,6 +4259,7 @@ const menuToggle = document.getElementById('menu-toggle');
         el.addEventListener('input', () => { sci[el.dataset.sf] = el.value; scheduleSave(); });
         el.addEventListener('blur', () => { save(); });
       });
+      bindSirenAutofill(document.querySelector('[data-sf="siren"]'), document.getElementById('sci-siren-slot'), 'data-sf', { adresse_siege: 'adresse_siege', gerant: 'gerant', date_creation: 'date_creation' });
       const assocBox = document.getElementById('assoc-rows');
       if (assocBox) {
         const collect = () => [...assocBox.querySelectorAll('.assoc-row')].map(r => ({ nom: r.querySelector('.assoc-nom').value.trim(), holding: r.querySelector('.assoc-ish').checked ? r.querySelector('.assoc-holdnom').value.trim() : null, pct: r.querySelector('.assoc-pct').value.trim() }));
@@ -4975,6 +5007,9 @@ const menuToggle = document.getElementById('menu-toggle');
         });
       }
 
+      if (openTab === 'location' && tabEditMode) {
+        bindSirenAutofill(document.querySelector('[data-f="locataire_siren"]'), document.getElementById('loc-siren-slot'), 'data-f', { locataire_nom: 'nom', locataire_contact: 'adresse_siege' });
+      }
       if (openTab === 'generation') {
         document.querySelectorAll('.gen-type-chip').forEach(b => b.addEventListener('click', () => { genDocType = b.dataset.genType; genMessage=''; genDraftUrl=null; render(); }));
         const periodTypeSel = document.getElementById('gen-period-type');
