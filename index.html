@@ -2187,10 +2187,11 @@ html, body {
     else if (loyerCard || usageCard) parts.push(loyerCard || usageCard);
     // À l'entrée
     const ent = [];
-    if (String(p.bail_depot_garantie||'').trim()) ent.push(`<div><div class="bl-l">Dépôt de garantie</div><div class="bl-v">${bailMoneyHtml(p.bail_depot_garantie)}</div></div>`);
-    if (String(p.bail_droit_entree||'').trim()) ent.push(`<div><div class="bl-l">Droit d'entrée</div><div class="bl-v">${bailMoneyHtml(p.bail_droit_entree)}</div></div>`);
+    if (String(p.bail_loyer_mensuel||'').trim()) ent.push(`<div><div class="bl-l">Loyer à la signature</div><div class="bl-v">${bailMoneyHtml(p.bail_loyer_mensuel)}</div><div style="font-size:12.5px; color:#6E6650; margin-top:2px;">/ mois, hors charges</div></div>`);
     if (String(p.bail_franchise||'').trim()) ent.push(`<div><div class="bl-l">Franchise de loyer</div><div class="bl-v">${esc(String(p.bail_franchise).trim())}</div></div>`);
+    if (String(p.bail_depot_garantie||'').trim()) ent.push(`<div><div class="bl-l">Dépôt de garantie</div><div class="bl-v">${bailMoneyHtml(p.bail_depot_garantie)}</div></div>`);
     if (p.bail_garantie_comp_type) ent.push(`<div><div class="bl-l">Garantie complémentaire</div><div class="bl-v" style="font-size:16px;">${esc(p.bail_garantie_comp_type)}</div>${String(p.bail_garantie_comp_montant||'').trim() ? `<div style="font-size:12.5px; color:#6E6650; margin-top:2px;">${bailMoneyHtml(p.bail_garantie_comp_montant)}</div>` : ''}</div>`);
+    if (String(p.bail_droit_entree||'').trim()) ent.push(`<div><div class="bl-l">Droit d'entrée</div><div class="bl-v">${bailMoneyHtml(p.bail_droit_entree)}</div></div>`);
     if (ent.length) parts.push(`<div class="bl-card"><div class="bl-t">À l'entrée</div><div class="bl-ent">${ent.join('')}</div></div>`);
     // À compléter
     if (miss.length) parts.push(`<div class="bl-card bl-todo"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;"><b style="font-size:14px;">${miss.length} information${miss.length>1?'s':''} à compléter</b><button id="bail-complete-btn" class="sans" style="border:1px solid #D9C98F; background:#FFFEFB; color:#1C2333; font-size:12px; padding:6px 12px; cursor:pointer; border-radius:8px;">Compléter</button></div>${miss.map(m=>`<span class="bl-chip">${esc(m)}</span>`).join('')}</div>`);
