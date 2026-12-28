@@ -3174,13 +3174,16 @@ html, body {
       // avant tabHeader() — donc avant le bouton "Modifier" — pour qu'il
       // soit utilisable sans devoir d'abord passer en mode édition.
       const lireDocBlock = `
-          <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
-            <label class="sans" title="Analyser un document pour préremplir la fiche" style="font-size:13px; border:1px solid #DCD2B8; background:#FFFEFB; padding:8px 14px; cursor:${docAnalysisBusy?'not-allowed':'pointer'}; border-radius:8px; opacity:${docAnalysisBusy?'0.6':'1'};">
-              ${docAnalysisBusy ? 'Lecture…' : '🔍 Lire un document'}
-              <input type="file" accept="application/pdf,image/*" id="doc-analyze-input-global" style="display:none;" ${docAnalysisBusy?'disabled':''}>
-            </label>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+            <div class="sans" style="font-size:12.5px; color:#948B72; max-width:480px; line-height:1.45;">« Lire un document » analyse un fichier de votre appareil pour préremplir la fiche. Il n'est pas stocké.</div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <label class="sans" title="Analyser un document pour préremplir la fiche" style="font-size:13px; border:1px solid #DCD2B8; background:#FFFEFB; padding:8px 14px; cursor:${docAnalysisBusy?'not-allowed':'pointer'}; border-radius:8px; opacity:${docAnalysisBusy?'0.6':'1'};">
+                ${docAnalysisBusy ? 'Lecture…' : '🔍 Lire un document'}
+                <input type="file" accept="application/pdf,image/*" id="doc-analyze-input-global" style="display:none;" ${docAnalysisBusy?'disabled':''}>
+              </label>
+              ${editToggleButton(tabEditMode, 'tab-edit-toggle')}
+            </div>
           </div>
-          <div class="gen-note" style="margin-top:0;">"Lire un document" analyse n'importe quel fichier de votre appareil pour préremplir la fiche — il n'est pas stocké.</div>
           ${docUploadError ? `<div class="gen-note" style="color:#B0452E;">${esc(docUploadError)}</div>` : ''}
           ${docAnalysisBusy ? `<div class="gen-note" style="color:#2E6B48; font-weight:600;">⏳ Lecture du document en cours, patientez… (jusqu'à une minute pour un document long, comme un échéancier de prêt)</div>` : ''}
           ${docAnalysisError ? `<div class="gen-note" style="color:#B0452E;">${esc(docAnalysisError)}</div>` : ''}
@@ -3207,7 +3210,7 @@ html, body {
             <button class="doc-del" title="Supprimer">✕</button>
           </div>
         `;}).join('');
-        return lireDocBlock + tabHeader() + `<div class="bl-card"><div class="bl-t">Documents</div>
+        return lireDocBlock + `<div class="bl-card"><div class="bl-t">Documents</div>
           <div class="col-head doc-head" aria-hidden="true"><span class="ch-docname">Nom du document</span><span class="ch-docfile">Fichier</span></div>
           <div id="docs-list">${docsHtml}</div>
           <button id="add-doc" style="margin-top:6px; font-family:-apple-system,sans-serif; font-size:12px; border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 12px; cursor:pointer; border-radius:7px;">+ Ajouter un document</button>
@@ -3215,16 +3218,16 @@ html, body {
         </div>`;
       }
       const lines = p.documents.map((d,i) => {
-        let linkHtml = '<span style="color:#948B72;">—</span>';
+        let linkHtml = '<span style="color:#B0A88F; font-size:12.5px; font-style:italic;">Lien à ajouter</span>';
         if (d.lien) {
           const dl = driveDownloadUrl(d.lien);
           linkHtml = dl
             ? `<a href="${esc(dl)}" style="color:#8A6A2F; font-weight:600;">Télécharger ⬇</a>`
-            : `<a href="${esc(d.lien)}" target="_blank" rel="noopener" style="color:#8A6A2F; font-weight:600;">Ouvrir le lien ↗</a>`;
+            : `<a href="${esc(d.lien)}" target="_blank" rel="noopener" style="color:#8A6A2F; font-weight:600; border:1px solid #D9C98F; background:#FBF6E8; border-radius:999px; padding:4px 12px; font-size:12.5px; text-decoration:none;">Ouvrir ↗</a>`;
         }
         return `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; ${i?'margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;':''}"><span>${esc(d.label)||'Document'}</span><span>${linkHtml}</span></div>`;
       }).join('');
-      return lireDocBlock + tabHeader() + (p.documents.length ? `<div class="bl-card"><div class="bl-t">Documents</div>${lines}</div>` : emptyAddHtml('Aucun document.', 'Ajouter un document', 'add-doc'));
+      return lireDocBlock + (p.documents.length ? `<div class="bl-card"><div class="bl-t">Documents</div>${lines}</div>` : emptyAddHtml('Aucun document.', 'Ajouter un document', 'add-doc'));
     }
     if (tab === 'generation') {
       const sci = scis.find(s => s.id === p.sci_id) || {};
