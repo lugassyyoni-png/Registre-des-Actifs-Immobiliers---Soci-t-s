@@ -541,16 +541,20 @@ html, body {
 #sci-app .pl-sub { font-size: 11px; color: #948B72; }
 
 /* ---- Vue d'ensemble : patrimoine, cash-flow, alertes, biens ---- */
-#sci-app .ov2-top { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin: 14px 0 18px; align-items: stretch; }
+#sci-app .ov2-top { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto auto; gap: 14px; margin: 14px 0 18px; align-items: stretch; }
+#sci-app .ov2-top > :first-child { grid-row: 1 / span 2; align-self: start; }
 #sci-app .ov2-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-#sci-app .ov2-col .ov2-card { flex: 1 1 0; }
 #sci-app .ov2-fold { padding: 0; display: flex; flex-direction: column; }
-#sci-app .ov2-fold-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; width: 100%; border: none; background: none; padding: 18px 20px; text-align: left; cursor: pointer; font: inherit; color: inherit; flex: 1; border-radius: 14px; }
+#sci-app .ov2-fold-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; width: 100%; border: none; background: none; padding: 14px 20px; text-align: left; cursor: pointer; font: inherit; color: inherit; flex: 1; border-radius: 14px; }
 #sci-app .ov2-fold-h:hover { background: rgba(236,225,196,.25); }
 #sci-app .ov2-fold-t { display: block; min-width: 0; }
+#sci-app .ov2-fold-t .ov2-big { white-space: nowrap; }
+#sci-app .ov2-fold-c { align-self: center; }
 #sci-app .ov2-fold-t .ov2-big { margin-bottom: 0; }
-#sci-app .ov2-fold-c { color: #8A6A2F; margin-top: 2px; transition: transform .15s ease; flex-shrink: 0; }
-#sci-app .ov2-fold.open .ov2-fold-c { transform: rotate(180deg); }
+#sci-app .ov2-fold-c { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; color: #8A6A2F; background: #F5EDD6; border: 1px solid #E7DAB0; border-radius: 999px; padding: 5px 11px 5px 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+#sci-app .ov2-fold-c svg { transition: transform .15s ease; }
+#sci-app .ov2-fold.open .ov2-fold-c svg { transform: rotate(180deg); }
+#sci-app .ov2-fold-h:hover .ov2-fold-c { background: #EFE3C2; }
 #sci-app .ov2-fold-b { padding: 0 20px 18px; margin-top: -4px; }
 #sci-app .ov2-imp-list { margin-top: 12px; }
 #sci-app .ov2-imp-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px dashed #E5DCC4; font-size: 13px; color: #1C2333; text-decoration: none; }
@@ -607,6 +611,7 @@ html, body {
 #sci-app .incomplete-banner { margin-bottom: 16px; border: 1px solid #E7C88A; background: #FDF3E1; border-radius: 12px; padding: 12px 16px; font-family: -apple-system, sans-serif; font-size: 13px; color: #6B4A10; }
 @media (max-width: 760px) {
   #sci-app .ov2-top, #sci-app .ov2-al { grid-template-columns: minmax(0,1fr); }
+  #sci-app .ov2-top > :first-child { grid-row: auto; }
   #sci-app .ov2-big { font-size: 30px; }
   #sci-app .ov2-at small { white-space: normal; }
   #sci-app .ov2-tabwrap { display: none; } #sci-app .ov2-cards { display: block; }
@@ -3648,14 +3653,14 @@ html, body {
 
     // Cash-flow théorique
     const cfv = st.cf.val;
-    const foldCard = (key, extra, headHtml, bodyHtml) => `
+    const foldCard = (key, extra, label, headHtml, bodyHtml) => `
       <div class="ov2-card ov2-fold ${extra} ${ovFold[key] ? 'open' : ''}">
         <button type="button" class="ov2-fold-h" data-ov-fold="${key}" aria-expanded="${ovFold[key] ? 'true' : 'false'}">
-          <span class="ov2-fold-t">${headHtml}</span><span class="ov2-fold-c"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+          <span class="ov2-fold-t">${headHtml}</span><span class="ov2-fold-c"><span class="ov2-fold-w">${ovFold[key] ? 'Masquer' : label}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
         </button>
         ${ovFold[key] ? `<div class="ov2-fold-b">${bodyHtml}</div>` : ''}
       </div>`;
-    const cfCard = foldCard('cf', '', `
+    const cfCard = foldCard('cf', '', 'Voir le calcul', `
         <div class="ov2-l">Cash-flow théorique</div>
         <div class="ov2-big ${st.cf.n ? (cfv >= 0 ? 'green' : 'red') : 'ink'}">${st.cf.n ? sgn0(cfv) + ' <span class="ov2-unit">/ mois</span>' : '—'}</div>
 `, `
@@ -3674,7 +3679,7 @@ html, body {
       return { p, al, ps, tot, mois };
     });
     const nbImp = impRows.filter(r => r.al.length).length;
-    const impCard = foldCard('imp', 'ov2-imp', `
+    const impCard = foldCard('imp', 'ov2-imp', 'Voir par bien', `
         <div class="ov2-l">Impayés</div>
         <div class="ov2-big ${st.impayeTotal ? 'red' : 'green'}">${st.impayeTotal ? eur0(st.impayeTotal) : '0\u00A0€'}${st.impayeTotal ? ` <span class="ov2-unit">sur ${nbImp} bien${nbImp > 1 ? 's' : ''}</span>` : ''}</div>
 `, `
@@ -3718,7 +3723,7 @@ html, body {
     return `
       <h2>Vue d'ensemble du portefeuille</h2>
       <div class="addr-city">${scis.length} SCI — ${n} bien${n>1?'s':''}${st.valeurTotale ? ' · valeur ' + eur0(st.valeurTotale) : ''}</div>
-      <div class="ov2-top">${patriCard}<div class="ov2-col">${cfCard}${impCard}</div></div>
+      <div class="ov2-top">${patriCard}${cfCard}${impCard}</div>
       ${alertsHtml}
       ${sectionHeader('Biens')}
       ${table}
