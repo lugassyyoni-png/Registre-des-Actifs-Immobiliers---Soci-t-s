@@ -541,7 +541,24 @@ html, body {
 #sci-app .pl-sub { font-size: 11px; color: #948B72; }
 
 /* ---- Vue d'ensemble : patrimoine, cash-flow, alertes, biens ---- */
-#sci-app .ov2-top { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin: 14px 0 18px; align-items: start; }
+#sci-app .ov2-top { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin: 14px 0 18px; align-items: stretch; }
+#sci-app .ov2-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#sci-app .ov2-col .ov2-card { flex: 1 1 0; }
+#sci-app .ov2-fold { padding: 0; display: flex; flex-direction: column; }
+#sci-app .ov2-fold-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; width: 100%; border: none; background: none; padding: 18px 20px; text-align: left; cursor: pointer; font: inherit; color: inherit; flex: 1; border-radius: 14px; }
+#sci-app .ov2-fold-h:hover { background: rgba(236,225,196,.25); }
+#sci-app .ov2-fold-t { display: block; min-width: 0; }
+#sci-app .ov2-fold-t .ov2-big { margin-bottom: 0; }
+#sci-app .ov2-fold-c { color: #8A6A2F; margin-top: 2px; transition: transform .15s ease; flex-shrink: 0; }
+#sci-app .ov2-fold.open .ov2-fold-c { transform: rotate(180deg); }
+#sci-app .ov2-fold-b { padding: 0 20px 18px; margin-top: -4px; }
+#sci-app .ov2-imp-list { margin-top: 12px; }
+#sci-app .ov2-imp-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px dashed #E5DCC4; font-size: 13px; color: #1C2333; text-decoration: none; }
+#sci-app .ov2-imp-row:hover { background: #FBF6E8; }
+#sci-app .ov2-imp-n { display: flex; align-items: center; gap: 9px; min-width: 0; }
+#sci-app .ov2-imp-v { text-align: right; white-space: nowrap; color: #6E6650; }
+#sci-app .ov2-imp-v small { display: block; font-size: 11.5px; color: #948B72; white-space: normal; }
+#sci-app .ov2-imp-v.red { color: #C0392B; font-weight: 600; }
 #sci-app .ov2-card { border-radius: 14px; border: 1px solid #DCD2B8; background: #FFFDF7; padding: 18px 20px; font-family: -apple-system, sans-serif; }
 #sci-app .ov2-l { font-size: 12px; color: #948B72; }
 #sci-app .ov2-big { font-family: 'Fraunces', Georgia, serif; font-size: 36px; font-weight: 500; line-height: 1.1; margin: 6px 0 10px; }
@@ -770,6 +787,7 @@ html, body {
   let properties = [];
   let selectedId = null;
   let selectedSciId = null;
+  const ovFold = { cf: false, imp: false }; // cartes Cash-flow / Impayés de la vue d'ensemble : repliées par défaut
   const sciFold = {}; // id de SCI -> true (dépliée) / false (repliée) ; sinon dépliée seulement si c'est celle du bien ou de la fiche ouverte
   function isSciOpen(id){ if (sidebarSearch.trim()) return true; if (id in sciFold) return sciFold[id]; return id === selectedSciId; }
   let viewMode = 'overview'; // overview | detail | sci
@@ -3630,16 +3648,43 @@ html, body {
 
     // Cash-flow théorique
     const cfv = st.cf.val;
-    const cfCard = `
-      <div class="ov2-card">
+    const foldCard = (key, extra, headHtml, bodyHtml) => `
+      <div class="ov2-card ov2-fold ${extra} ${ovFold[key] ? 'open' : ''}">
+        <button type="button" class="ov2-fold-h" data-ov-fold="${key}" aria-expanded="${ovFold[key] ? 'true' : 'false'}">
+          <span class="ov2-fold-t">${headHtml}</span><span class="ov2-fold-c"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+        </button>
+        ${ovFold[key] ? `<div class="ov2-fold-b">${bodyHtml}</div>` : ''}
+      </div>`;
+    const cfCard = foldCard('cf', '', `
         <div class="ov2-l">Cash-flow théorique</div>
         <div class="ov2-big ${st.cf.n ? (cfv >= 0 ? 'green' : 'red') : 'ink'}">${st.cf.n ? sgn0(cfv) + ' <span class="ov2-unit">/ mois</span>' : '—'}</div>
+`, `
         <div class="ov2-note">Loyers prévus − mensualités, hors taxe foncière, copro, assurance.</div>
         ${st.cf.n ? `<div class="ov2-wf"><div><span>Loyers prévus HT</span><span>${eur0(st.cf.loyers)}</span></div><div><span>− Mensualités de crédit</span><span>−${eur0(st.cf.mens)}</span></div><div class="t"><span>= Cash-flow théorique</span><span>${sgn0(cfv)}</span></div></div>` : ''}
         ${st.cf.impayes.length ? `<div class="ov2-warn">⚠ ${st.cf.impayes.length} bien${st.cf.impayes.length>1?'s':''} en impayé (${names(st.cf.impayes)}) : les loyers sont comptés comme prévus, le cash-flow réel est plus bas.</div>` : ''}
         ${inc(st.cf.missing, 'dans le cash-flow')}
-        <div class="ov2-wf ov2-wf2"><div><span>Impayés</span><span class="${st.impayeTotal ? 'red' : ''}">${st.impayeTotal ? eur0(st.impayeTotal) : '0\u00A0€'}</span></div></div>
-      </div>`;
+`);
+
+    // Impayés : un bloc sous le cash-flow, une ligne par bien (mêmes données que l'onglet Loyer de chaque bien)
+    const MOIS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+    const impRows = properties.map(p => {
+      const al = getLoyerAlerts([p]);
+      const ps = computePaymentStatus(p);
+      const tot = al.reduce((t, a) => t + (a.amount || 0), 0);
+      const mois = al.map(a => MOIS[parseInt(a.gen.month, 10) - 1] + ' ' + a.gen.year);
+      return { p, al, ps, tot, mois };
+    });
+    const nbImp = impRows.filter(r => r.al.length).length;
+    const impCard = foldCard('imp', 'ov2-imp', `
+        <div class="ov2-l">Impayés</div>
+        <div class="ov2-big ${st.impayeTotal ? 'red' : 'green'}">${st.impayeTotal ? eur0(st.impayeTotal) : '0\u00A0€'}${st.impayeTotal ? ` <span class="ov2-unit">sur ${nbImp} bien${nbImp > 1 ? 's' : ''}</span>` : ''}</div>
+`, `
+        ${st.impayeTotal ? '' : '<div class="ov2-note">Aucun loyer en retard de plus de 7 jours.</div>'}
+        <div class="ov2-imp-list">${impRows.map(r => `<a href="#" class="ov2-imp-row ov-goto" data-ov-prop="${esc(r.p.id)}" data-ov-tab="loyer">
+          <span class="ov2-imp-n"><span class="index-status ${statusDot(r.al.length ? 'late' : r.ps.key)}"></span>${esc(fmtCaps(r.p.adresse) || 'Nouveau bien')}</span>
+          <span class="ov2-imp-v ${r.al.length ? 'red' : ''}">${r.al.length ? `${eur0(r.tot)} <small>${esc(r.mois.join(', '))}</small>` : esc(r.ps.label)}</span>
+        </a>`).join('')}</div>
+`);
 
     // Alertes
     const sp = allAlertsSplit(properties);
@@ -3674,7 +3719,7 @@ html, body {
     return `
       <h2>Vue d'ensemble du portefeuille</h2>
       <div class="addr-city">${scis.length} SCI — ${n} bien${n>1?'s':''}${st.valeurTotale ? ' · valeur ' + eur0(st.valeurTotale) : ''}</div>
-      <div class="ov2-top">${patriCard}${cfCard}</div>
+      <div class="ov2-top">${patriCard}<div class="ov2-col">${cfCard}${impCard}</div></div>
       ${alertsHtml}
       ${sectionHeader('Biens')}
       ${table}
@@ -4269,10 +4314,11 @@ const menuToggle = document.getElementById('menu-toggle');
     });
 
     bindIncLinks(app);
+    app.querySelectorAll('[data-ov-fold]').forEach(b => b.addEventListener('click', () => { ovFold[b.dataset.ovFold] = !ovFold[b.dataset.ovFold]; render(); }));
     app.querySelectorAll('.ov-goto').forEach(a => a.addEventListener('click', ev => {
       ev.preventDefault(); ev.stopPropagation();
       const pp = properties.find(x => x.id === a.dataset.ovProp); if (!pp) return;
-      selectedId = pp.id; touchedPropertyIds.add(selectedId); selectedSciId = pp.sci_id; viewMode = 'detail'; openTab = null; tabEditMode = false; mobileSidebarOpen = false; render();
+      selectedId = pp.id; touchedPropertyIds.add(selectedId); selectedSciId = pp.sci_id; viewMode = 'detail'; openTab = a.dataset.ovTab || null; tabEditMode = false; mobileSidebarOpen = false; render();
     }));
     app.querySelectorAll('.pl-row, .ov2-go').forEach(el => {
             el.addEventListener('click', () => { selectedId = el.dataset.goto; touchedPropertyIds.add(selectedId); viewMode = 'detail'; openTab = null; mobileSidebarOpen = false; render(); });
