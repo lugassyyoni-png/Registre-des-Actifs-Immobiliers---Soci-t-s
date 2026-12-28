@@ -2171,7 +2171,7 @@ html, body {
     const charges = String(p.charges_mensuelles||'').trim();
     const l = parseNum(p.bail_loyer_mensuel);
     const tva = p.bail_tva;
-    const loyerCard = (loyerRaw || charges || tva) ? `<div class="bl-card"><div class="bl-t">Loyer</div>
+    const loyerCard = false ? `<div class="bl-card"><div class="bl-t">Loyer</div>
         ${loyerRaw ? `<div><span class="bl-big">${bailMoneyHtml(loyerRaw)}</span> <span style="font-size:13px; color:#948B72;">/ mois, hors charges</span></div>` : ''}
         ${charges ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:12px; padding-top:10px; border-top:1px solid #EFE6CF;"><span style="color:#6E6650;">+ Provision sur charges</span><b>${bailMoneyHtml(charges)} / mois</b></div>` : ''}
         ${(loyerRaw && charges && l !== null) ? `<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:6px;"><span style="color:#6E6650;">Total appelé, hors TVA</span><b>${bailTotalHtml(p)}</b></div>` : ''}
