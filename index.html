@@ -304,7 +304,11 @@ html, body {
 #sci-app .sci-group-head.active { background: #1C2333; }
 #sci-app .sci-group-head.active .sci-group-name { color: #FBF7EE; }
 #sci-app .sci-group-head.active .sci-group-count { color: #C8B98A; }
-#sci-app .sci-group-name { font-size: 12px; font-weight: 700; letter-spacing: 0.4px; color: #6B5F3C; text-transform: uppercase; }
+#sci-app .sci-chev { border: none; background: none; padding: 2px; margin: 0 6px 0 -4px; cursor: pointer; color: #8A6A2F; display: inline-flex; align-items: center; border-radius: 6px; transition: transform .15s ease; }
+#sci-app .sci-chev.open { transform: rotate(90deg); }
+#sci-app .sci-chev:hover { background: rgba(138,106,47,.15); }
+#sci-app .sci-group-head.active .sci-chev { color: #C8B98A; }
+#sci-app .sci-group-name { flex: 1; font-size: 12px; font-weight: 700; letter-spacing: 0.4px; color: #6B5F3C; text-transform: uppercase; }
 #sci-app .sci-group-count { font-size: 11px; color: #948B72; }
 #sci-app .index-item {
   display: flex; gap: 8px; align-items: center; margin: 2px 10px 2px 24px; padding: 7px 12px;
@@ -766,6 +770,8 @@ html, body {
   let properties = [];
   let selectedId = null;
   let selectedSciId = null;
+  const sciFold = {}; // id de SCI -> true (dépliée) / false (repliée) ; sinon dépliée seulement si c'est celle du bien ou de la fiche ouverte
+  function isSciOpen(id){ if (sidebarSearch.trim()) return true; if (id in sciFold) return sciFold[id]; return id === selectedSciId; }
   let viewMode = 'overview'; // overview | detail | sci
   let openTab = null;
   let sciEditMode = false;
@@ -3967,12 +3973,15 @@ html, body {
       const allItems = properties.filter(pr => pr.sci_id === s.id);
       const items = searchActive ? allItems.filter(pr => propLabel(pr).toLowerCase().includes(searchLower)) : allItems;
       if (searchActive && items.length === 0) return;
+      const open = isSciOpen(s.id);
       indexHtml += `
         <div class="sci-group-head ${viewMode==='sci' && s.id===selectedSciId?'active':''}" data-sci-id="${s.id}">
+          <button type="button" class="sci-chev ${open ? 'open' : ''}" data-sci-fold="${s.id}" aria-expanded="${open ? 'true' : 'false'}" aria-label="${open ? 'Replier' : 'Déplier'} ${esc(s.nom)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
           <span class="sci-group-name">${esc(s.nom)}</span>
           <span class="sci-group-count">${items.length}</span>
         </div>
       `;
+      if (!open) return;
       if (!items.length) indexHtml += `<div class="idx-empty">Aucun bien</div>`;
       items.forEach(prop => {
         const noEmail = !prop.locataire_email;
@@ -4248,8 +4257,11 @@ const menuToggle = document.getElementById('menu-toggle');
       });
     }
 
+    app.querySelectorAll('[data-sci-fold]').forEach(el => {
+      el.addEventListener('click', ev => { ev.stopPropagation(); const id = el.dataset.sciFold; sciFold[id] = !isSciOpen(id); render(); });
+    });
     app.querySelectorAll('.sci-group-head').forEach(el => {
-      el.addEventListener('click', () => { selectedSciId = el.dataset.sciId; touchedSciIds.add(selectedSciId); viewMode = 'sci'; sciEditMode = false; render(); });
+      el.addEventListener('click', () => { sciFold[el.dataset.sciId] = true; selectedSciId = el.dataset.sciId; touchedSciIds.add(selectedSciId); viewMode = 'sci'; sciEditMode = false; render(); });
     });
 
     app.querySelectorAll('.index-item').forEach(el => {
