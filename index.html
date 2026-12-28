@@ -3661,7 +3661,6 @@ html, body {
 `, `
         <div class="ov2-note">Loyers prévus − mensualités, hors taxe foncière, copro, assurance.</div>
         ${st.cf.n ? `<div class="ov2-wf"><div><span>Loyers prévus HT</span><span>${eur0(st.cf.loyers)}</span></div><div><span>− Mensualités de crédit</span><span>−${eur0(st.cf.mens)}</span></div><div class="t"><span>= Cash-flow théorique</span><span>${sgn0(cfv)}</span></div></div>` : ''}
-        ${st.cf.impayes.length ? `<div class="ov2-warn">⚠ ${st.cf.impayes.length} bien${st.cf.impayes.length>1?'s':''} en impayé (${names(st.cf.impayes)}) : les loyers sont comptés comme prévus, le cash-flow réel est plus bas.</div>` : ''}
         ${inc(st.cf.missing, 'dans le cash-flow')}
 `);
 
