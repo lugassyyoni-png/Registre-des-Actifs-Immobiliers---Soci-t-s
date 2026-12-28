@@ -1864,7 +1864,7 @@ html, body {
     })();
     const bar = `
       <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:18px 0 10px;">
-        <div class="sans" style="font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#8A8472; flex:1; min-width:140px;">Factures et appels de charges</div>
+        <div class="sans" style="font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#8A8472; flex:1; min-width:140px;">Factures et appels de charges${aPayer.length ? ` <span id="copro-apayer-badge" style="margin-left:10px; background:#FBEAD3; color:#C9711F; font-weight:700; font-size:11.5px; letter-spacing:0; text-transform:none; padding:4px 10px; border-radius:20px; white-space:nowrap;">${aPayer.length} à payer · ${formatMoney(totalDu)}</span>` : ''}</div>
         <label class="sans" style="font-size:12.5px; border:1px solid #DCD2B8; background:#FFFEFB; padding:8px 14px; cursor:${coproBusy?'default':'pointer'}; border-radius:8px; ${coproBusy?'opacity:.6;':''}">
           ${coproBusy ? 'Lecture…' : '🔍 Ajouter un document'}
           <input type="file" accept="application/pdf,image/*" id="copro-doc-input" style="display:none;" ${coproBusy?'disabled':''}>
@@ -1873,7 +1873,7 @@ html, body {
       </div>
       ${coproBusy ? `<div class="gen-note" style="color:#2E6B48; font-weight:600;">⏳ Lecture du document en cours, patientez…</div>` : ''}
       ${coproError ? `<div class="gen-note" style="color:#B0452E;">${esc(coproError)}</div>` : ''}
-      ${aPayer.length ? `<div class="gen-note" style="margin-top:0; color:#C9711F; font-weight:600;">${aPayer.length} à payer · ${formatMoney(totalDu)}</div>` : ''}`;
+      `;
     const inpStyle = 'border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 8px; border-radius:6px; font-size:13px; min-width:0;';
     const rowHtml = f => {
       const paid = f.statut === 'paye';
@@ -1925,9 +1925,9 @@ html, body {
       const open = (y in coproYearToggle) ? coproYearToggle[y] : false;
       return `
       <div style="margin-bottom:14px;">
-        <div class="cf-year" data-year="${esc(y)}" style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; cursor:pointer; padding:10px 12px; background:#F1EBDA; border-radius:8px; margin-bottom:8px;">
+        <div class="cf-year" data-year="${esc(y)}" style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; cursor:pointer; padding:10px 12px; background:#F4ECD8; border:1px solid #DCCB98; border-left:4px solid #B08D57; border-radius:8px; margin-bottom:8px;">
           <span style="font-size:11px;">${open ? '▾' : '▸'}</span>
-          <strong style="font-size:16px; min-width:56px;">${esc(y)}</strong>
+          <strong style="font-size:18px; min-width:56px;">${esc(y)}</strong>
           <span class="sans" style="font-size:12px; color:#2E6B48;">Payé ${formatMoney(paye)}</span>
           <span class="sans" style="font-size:12px; color:${nbDu ? '#C9711F' : '#8A8472'}; font-weight:${nbDu ? 600 : 400};">${nbDu ? 'À payer ' + formatMoney(du) + ' (' + nbDu + ')' : 'Tout payé'}</span>
           <span class="sans" style="font-size:12px; color:#8A8472; margin-left:auto;">Total ${formatMoney(paye + du)}</span>
