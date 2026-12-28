@@ -3648,15 +3648,19 @@ html, body {
   }
 
 
-  // ---- Fiche SCI en lecture : identité, schéma de détention, envoi des documents, notes ----
+  // ---- Fiche SCI en lecture : identité, schéma de détention, envoi des documents ----
   function sciViewHtml(sci){
     const cp = v => `<button type="button" class="copy-field-btn" data-copy-value="${esc(v)}" data-copy-label="Copier" title="Copier" style="border:1px solid #DCD2B8; background:#FFFEFB; cursor:pointer; font-size:12px; color:#1C2333; padding:4px 10px; border-radius:7px;">Copier</button>`;
     const sirenD = String(sci.siren || '').replace(/\D/g, '');
     const sirenTxt = sirenD.length === 9 ? sirenD.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') : String(sci.siren || '').trim();
     const dash = '<span style="color:#B0A88F;">—</span>';
+    const capRaw = String(sci.capital || '').trim();
+    const capNum = parseFloat(capRaw.replace(/\s/g, '').replace(',', '.').replace(/€/g, ''));
+    const capTxt = !capRaw ? '' : (isNaN(capNum) || !/^[\d\s.,]+€?$/.test(capRaw) ? esc(capRaw) : capNum.toLocaleString('fr-FR') + ' €');
     const hero = `<div class="bl-card"><div class="bl-t">Identité</div><div class="sci-hero">
         <div><div class="bl-l">SIREN</div><div class="sci-v">${sirenTxt ? esc(sirenTxt) : dash}${sirenD.length === 9 ? `<a href="https://www.pappers.fr/entreprise/${sirenD}" target="_blank" rel="noopener">Voir sur Pappers ↗</a>` : ''}</div></div>
         <div><div class="bl-l">Créée le</div><div class="sci-v">${sci.date_creation ? new Date(sci.date_creation).toLocaleDateString('fr-FR') : dash}</div></div>
+        <div><div class="bl-l">Capital social</div><div class="sci-v">${capTxt || dash}</div></div>
         <div class="wide"><div class="bl-l">Siège</div><div class="sci-v">${esc(sci.adresse_siege) || dash}</div></div>
         <div class="wide"><div class="bl-l">Gérant</div><div class="sci-v">${esc(sci.gerant) || dash}</div></div>
       </div></div>`;
@@ -3690,8 +3694,7 @@ html, body {
         <div class="sci-mail"><span><span class="bl-l" style="display:block;">Envoyé depuis</span><b>${sci.email_envoi ? esc(sci.email_envoi) : dash}</b></span>${sci.email_envoi ? cp(sci.email_envoi) : ''}</div>
         ${ccs.length ? `<div style="border-top:1px solid #EFE6CF; padding-top:10px;"><span class="bl-l" style="display:block; margin-bottom:4px;">En copie</span>${ccs.map(m => `<div class="sci-mail" style="padding:5px 0; border-top:none;"><b>${esc(m)}</b>${cp(m)}</div>`).join('')}</div>` : ''}
       </div>` : '';
-    const notes = String(sci.notes || '').trim() ? `<div class="bl-card"><div class="bl-t">Notes</div><div style="font-size:14px; line-height:1.55; white-space:pre-wrap;">${esc(sci.notes)}</div></div>` : '';
-    return `<div style="display:flex; flex-direction:column; gap:14px;">${hero}${detention}${envoi}${notes}</div>`;
+    return `<div style="display:flex; flex-direction:column; gap:14px;">${hero}${detention}${envoi}</div>`;
   }
   function renderSciPanel(sci){
     const items = properties.filter(p => p.sci_id === sci.id);
@@ -3700,11 +3703,11 @@ html, body {
       <div class="row"><div class="k">SIREN</div><div class="v"><input data-sf="siren" value="${esc(sci.siren)}" placeholder="ex. 123 456 789"><div id="sci-siren-slot"></div></div></div>
       <div class="row"><div class="k">Adresse du siège</div><div class="v"><input data-sf="adresse_siege" value="${esc(sci.adresse_siege)}"></div></div>
       <div class="row"><div class="k">Gérant</div><div class="v"><input data-sf="gerant" value="${esc(sci.gerant)}"></div></div>
+      <div class="row"><div class="k">Capital social (€)</div><div class="v"><input data-sf="capital" inputmode="decimal" value="${esc(sci.capital)}" placeholder="ex. 2600"></div></div>
       <div class="row"><div class="k">Date de création</div><div class="v"><input type="date" data-sf="date_creation" value="${esc(sci.date_creation)}"></div></div>
       <div class="row"><div class="k">Email d'envoi (alias Gmail)</div><div class="v"><input data-sf="email_envoi" value="${esc(sci.email_envoi)}" placeholder="ex. contact@sci-xxx.fr"></div></div>
       <div class="row"><div class="k">Emails en copie (CC)</div><div class="v"><input data-sf="email_cc" value="${esc(sci.email_cc)}" placeholder="ex. kevin@..., benjamin@..."></div></div>
       <div class="row"><div class="k">Associés</div><div class="v">${assocEditorHtml(sci.associes)}</div></div>
-      <div class="row"><div class="k">Notes</div><div class="v"><textarea data-sf="notes" placeholder="Notes libres sur la SCI">${esc(sci.notes)}</textarea></div></div>
     ` : sciViewHtml(sci);
 
     return `
@@ -4286,7 +4289,7 @@ const menuToggle = document.getElementById('menu-toggle');
         if (!info) { await uiAlert({ title: 'SCI introuvable', message: 'Aucune entreprise ne correspond au SIREN ' + fmtSiren(siren) + '. Vérifiez le lien. Rien n’a été créé.' }); return; }
         rempli = ['nom', 'siren', 'adresse_siege', 'gerant', 'date_creation'].filter(k => info[k]).length;
       } else if (/^https?:\/\//i.test(saisie.trim())) { await uiAlert({ title: 'Lien non reconnu', message: 'Je ne trouve pas de SIREN dans ce lien. Collez le lien de la fiche Pappers de la SCI, ou saisissez son nom.' }); return; }
-      const ns = { id: uid('sci'), nom: info ? info.nom : saisie, siren: info ? info.siren : '', adresse_siege: info ? info.adresse_siege : '', gerant: info ? info.gerant : '', date_creation: info ? info.date_creation : '', associes: '', notes: '', email_envoi: '', email_cc: '' };
+      const ns = { id: uid('sci'), nom: info ? info.nom : saisie, siren: info ? info.siren : '', adresse_siege: info ? info.adresse_siege : '', gerant: info ? info.gerant : '', date_creation: info ? info.date_creation : '', associes: '', capital: '', notes: '', email_envoi: '', email_cc: '' };
       scis.push(ns);
       touchedSciIds.add(ns.id);
       if (info) { selectedSciId = ns.id; selectedId = null; viewMode = 'sci'; sciEditMode = true; }
