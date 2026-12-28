@@ -442,6 +442,25 @@ html, body {
 #sci-app .gen-row input { width: 90px; }
 #sci-app .gen-copy { border: none; background: #1C2333; color: #FBF7EE; font-family: -apple-system, sans-serif; font-size: 12px; padding: 8px 14px; cursor: pointer; border-radius: 7px; }
 #sci-app .gen-note { font-family: -apple-system, sans-serif; font-size: 11px; color: #948B72; margin-top: 6px; }
+#sci-app .gen-panel .gen-row { gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+#sci-app .gen-panel .gen-row select { font-size: 13.5px; padding: 8px 30px 8px 12px; border-radius: 8px; appearance: none; -webkit-appearance: none; color: #1C2333; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23948B72' stroke-width='1.8'/></svg>"); background-repeat: no-repeat; background-position: right 11px center; }
+#sci-app .gen-panel .id-card { margin-top: 0; margin-bottom: 16px; }
+#sci-app .gen-panel .id-field:last-child { border-bottom: none; padding-top: 14px; }
+#sci-app .gen-panel .id-field:last-child .id-label { font-size: 13px; font-weight: 600; color: #1C2333; }
+#sci-app .gen-panel .id-field:last-child .id-value { font-size: 21px; }
+#sci-app .gen-panel .gen-note { font-size: 12.5px; line-height: 1.45; margin-top: 8px; }
+#sci-app .gen-panel #gen-submit-btn { padding: 11px 20px; border-radius: 9px; }
+#sci-app .gen-panel .manque-note { margin-top: 12px; padding: 10px 14px; background: #FBF3DE; border: 1px solid #E7DAB0; border-radius: 10px; color: #6B5F3C; font-size: 13px; }
+#sci-app .gen-panel .manque-note a { color: #8A6A2F; }
+#sci-app .gen-types { display: flex; flex-wrap: wrap; gap: 8px; }
+#sci-app .gen-type-chip { font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 13px; padding: 7px 14px; border-radius: 999px; border: 1px solid #DCD2B8; background: #FFFEFB; color: #1C2333; cursor: pointer; }
+#sci-app .gen-type-chip.on { background: #1C2333; border-color: #1C2333; color: #FBF7EE; }
+#sci-app .gen-panel .id-card { background: #FBF6E8; border: 1px solid #E7DAB0; border-radius: 12px; padding: 4px 16px; }
+#sci-app .gen-panel .id-field { border-bottom-color: #EADFC0; }
+#sci-app .gen-panel .id-field:last-child { border-top: 1px solid #D9C98F; padding-top: 14px; }
+#sci-app .gen-panel #gen-submit-btn { width: 100%; }
+
+
 #sci-app .toolbar { display: flex; gap: 8px; margin-top: 6px; font-family: -apple-system, Helvetica, Arial, sans-serif; align-items: center; }
 #sci-app .toolbar button { border: 1px solid #DCD2B8; background: #FBF7EE; color: #1C2333; font-size: 12.5px; padding: 8px 14px; cursor: pointer; border-radius: 8px; }
 #sci-app .toolbar button.primary { background: #2E6B48; color: #FBF7EE; border-color: #2E6B48; }
@@ -3030,7 +3049,7 @@ html, body {
 
   function panelHtml(p, tab){
     const h = panelHtmlRaw(p, tab);
-    return tab === 'generation' ? `<div class="bl-card"><div class="bl-t">Générer un document</div>${h}</div>` : h;
+    return tab === 'generation' ? `<div class="bl-card gen-panel"><div class="bl-t">Nouveau document</div>${h}</div>` : h;
   }
   function panelHtmlRaw(p, tab){
     if (tab === 'identification') return identPanel(p);
@@ -3241,16 +3260,8 @@ html, body {
 
       const missingEmail = !p.locataire_email;
       const mEmail = { label: "l'email du locataire", tab: 'location', sel: '[data-f="locataire_email"]' };
-      const typeSelectHtml = `
-        <select id="gen-type">
-          <option value="avis" ${genDocType==='avis'?'selected':''}>Avis d'échéance</option>
-          <option value="quittance" ${genDocType==='quittance'?'selected':''}>Quittance</option>
-          <option value="rappel" ${genDocType==='rappel'?'selected':''}>Rappel de loyer</option>
-          <option value="revision" ${genDocType==='revision'?'selected':''}>Révision de loyer</option>
-          <option value="taxe_fonciere" ${genDocType==='taxe_fonciere'?'selected':''}>Refacturation taxe foncière</option>
-          <option value="regularisation_charges" ${genDocType==='regularisation_charges'?'selected':''}>Régularisation de charges</option>
-        </select>
-      `;
+      const genTypes = [['avis',"Avis d'échéance"],['quittance','Quittance'],['rappel','Rappel de loyer'],['revision','Révision de loyer'],['taxe_fonciere','Taxe foncière'],['regularisation_charges','Régularisation de charges']];
+      const typeSelectHtml = `<div class="gen-types" style="flex-basis:100%;">${genTypes.map(([v,l]) => `<button type="button" class="gen-type-chip${genDocType===v?' on':''}" data-gen-type="${v}">${l}</button>`).join('')}</div>`;
       const historyHtml = renderDocHistory(p);
 
       if (genDocType === 'revision') {
@@ -4965,8 +4976,7 @@ const menuToggle = document.getElementById('menu-toggle');
       }
 
       if (openTab === 'generation') {
-        const typeSel = document.getElementById('gen-type');
-        if (typeSel) typeSel.addEventListener('change', () => { genDocType = typeSel.value; genMessage=''; genDraftUrl=null; render(); });
+        document.querySelectorAll('.gen-type-chip').forEach(b => b.addEventListener('click', () => { genDocType = b.dataset.genType; genMessage=''; genDraftUrl=null; render(); }));
         const periodTypeSel = document.getElementById('gen-period-type');
         if (periodTypeSel) periodTypeSel.addEventListener('change', () => { genPeriodType = periodTypeSel.value; genMessage=''; genDraftUrl=null; render(); });
         const yearSel = document.getElementById('gen-year');
