@@ -1880,7 +1880,7 @@ html, body {
       const late = !paid && f.echeance && daysUntil(f.echeance) !== null && daysUntil(f.echeance) < 0;
       const bg = paid ? '#E4F0E7' : (late ? '#F6DDD6' : '#FBEAD3');
       const col = paid ? '#2E6B48' : (late ? '#B0452E' : '#C9711F');
-      const lbl = paid ? ('Payée' + (f.date_paiement ? ' ' + new Date(f.date_paiement).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'}) : '')) : (late ? 'En retard' : 'À payer');
+      const lbl = paid ? 'Payée' : (late ? 'En retard' : 'À payer');
       const dShort = (f.echeance || f.date) ? new Date(f.echeance || f.date).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'}) : '—';
       const isOpen = coproOpenRow === f.id;
       const inpStyle = 'border:1px solid #DCD2B8; background:#FFFEFB; padding:6px 8px; border-radius:6px; font-size:13px; min-width:0;';
@@ -4633,7 +4633,7 @@ const menuToggle = document.getElementById('menu-toggle');
           ev.stopPropagation();
           const f = findF(btn.dataset.id); if (!f) return;
           if (f.statut === 'paye') { f.statut = 'a_payer'; f.date_paiement = ''; }
-          else { f.statut = 'paye'; f.date_paiement = new Date().toISOString().slice(0,10); }
+          else { f.statut = 'paye'; }
           save(); render();
         }));
         app.querySelectorAll('.cf-del').forEach(btn => btn.addEventListener('click', async () => {
