@@ -2827,7 +2827,10 @@ html, body {
       const rng = list.length === 1 ? a : (parseInt(b,10) - parseInt(a,10) + 1 === list.length ? a + ' à ' + b : list.length + ' années');
       return `<div class="loyer-year-head" data-credit-group="${key}" style="cursor:pointer;"><span>${open ? '▾' : '▸'} ${rng} · ${list.length} année${list.length > 1 ? 's' : ''}</span><span class="loyer-year-count" style="${tone ? 'color:' + tone + ';' : ''}">${label}</span></div>`;
     };
-    const passeList = years.filter(y => kinds[y] === 'passe'), futurList = years.filter(y => kinds[y] === 'futur');
+    // Un groupe n'a de sens qu'à partir de 2 années : une année seule reste une ligne normale.
+    let passeList = years.filter(y => kinds[y] === 'passe'), futurList = years.filter(y => kinds[y] === 'futur');
+    if (passeList.length < 2) { passeList.forEach(y => { kinds[y] = 'vis'; }); passeList = []; }
+    if (futurList.length < 2) { futurList.forEach(y => { kinds[y] = 'vis'; }); futurList = []; }
     let yearBlocks = '';
     years.forEach((y, idx) => {
       const k = kinds[y];
