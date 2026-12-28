@@ -3084,14 +3084,19 @@ html, body {
       const niv = (p.surfaces || []).map((r,i) => {
         const coefVal = parseNum(r.coef);
         const lotTantiemes = [r.lot ? `Lot ${esc(r.lot)}` : '', r.tantiemes ? `${esc(r.tantiemes)}` : ''].filter(Boolean).join(' · ');
-        return `<div style="${i?'margin-top:10px; padding-top:10px; border-top:1px solid #EFE6CF;':''}">
-          <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:14px;"><span style="color:#6E6650;">${esc(r.niveau) || 'Niveau'} <span style="color:#B08D57;">(coef. ${formatSurface(coefVal===null?100:coefVal)} %)</span></span><b>${formatSurface(parseNum(r.m2))} m²</b></div>
-          ${lotTantiemes ? `<div style="font-size:12px; color:#948B72; margin-top:2px;">${lotTantiemes}</div>` : ''}</div>`;
+        return `<div style="${i?'margin-top:12px; padding-top:12px; border-top:1px solid #EFE6CF;':''} display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+          <div><div style="font-size:15px; font-weight:600; color:#1C2333;">${esc(r.niveau) || 'Niveau'}</div>
+          ${lotTantiemes ? `<div style="font-size:12px; color:#948B72; margin-top:2px;">${lotTantiemes}</div>` : ''}</div>
+          <div style="text-align:right;"><div style="font-size:15px; font-weight:600; color:#1C2333;">${formatSurface(parseNum(r.m2))} m²</div>
+          <div style="font-size:12px; color:#B08D57; margin-top:2px;">coef. ${formatSurface(coefVal===null?100:coefVal)} %</div></div></div>`;
       }).join('');
-      return tabHeader() + `<div class="bl-g2" style="align-items:start;">
+      return tabHeader() + `<div class="bl-g2" style="align-items:stretch;">
         <div class="bl-card"><div class="bl-t">Surface totale</div>
-          <div><span class="bl-big">${formatSurface(brute)} m²</span> <span style="font-size:13px; color:#948B72;">brute</span></div>
-          <div style="margin-top:10px;"><span class="bl-big" style="color:#B08D57;">${formatSurface(ponderee)} m²</span> <span style="font-size:13px; color:#948B72;">pondérée</span></div></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div><div class="bl-l">Brute</div><div class="bl-big">${formatSurface(brute)} m²</div></div>
+            <div><div class="bl-l">Pondérée</div><div class="bl-big" style="color:#B08D57;">${formatSurface(ponderee)} m²</div></div>
+          </div>
+          <div style="margin-top:14px; padding-top:10px; border-top:1px solid #EFE6CF; font-size:12.5px; color:#948B72;">Pondérée = surface de chaque niveau × son coefficient.</div></div>
         <div class="bl-card"><div class="bl-t">Niveaux</div>${niv}</div></div>`;
     }
     if (tab === 'echeances') {
