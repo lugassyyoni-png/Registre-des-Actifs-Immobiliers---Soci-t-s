@@ -1565,16 +1565,17 @@ html, body {
     };
   }
   // Saisie d'un SIREN : l'annuaire public remplit tout seul les champs vides (jamais d'écrasement sans clic).
-  function bindSirenAutofill(sirenInp, slot, attr, map, onResult){
+  function bindSirenAutofill(sirenInp, slot, attr, map, onResult, hint){
     if (!sirenInp || !slot) return;
     const box = (bg, bd, col, inner) => `<div class="sans" style="margin-top:8px; padding:10px 12px; background:${bg}; border:1px solid ${bd}; border-radius:10px; font-size:13px; color:${col}; line-height:1.45;">${inner}</div>`;
     const grab = key => document.querySelector('[' + attr + '="' + key + '"]');
     const setF = (key, val) => { const el = grab(key); if (el) { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } };
     let seq = 0;
-    sirenInp.addEventListener('input', async () => {
+    const hintHtml = hint ? `<div class="sans" style="margin-top:6px; font-size:12px; color:#948B72; line-height:1.4;">${hint}</div>` : '';
+    const lookup = async () => {
       const digits = sirenInp.value.replace(/\D/g, '');
       const my = ++seq;
-      if (digits.length !== 9) { slot.innerHTML = ''; return; }
+      if (digits.length !== 9) { slot.innerHTML = hintHtml; return; }
       slot.innerHTML = box('#FBF6E8', '#E7DAB0', '#6B5F3C', 'Recherche de l\u2019entreprise…');
       let r = null, failed = false;
       try { r = await fetchSciFromRegistry(digits); } catch (e) { failed = true; }
@@ -1594,7 +1595,12 @@ html, body {
       slot.innerHTML = box('#E4F0E7', '#BFD8C6', '#2E6B48', html);
       const rep = document.getElementById('siren-replace');
       if (rep) rep.addEventListener('click', () => { conflicts.forEach(([key, val]) => setF(key, val)); slot.innerHTML = box('#E4F0E7', '#BFD8C6', '#2E6B48', '✓ Champs remplacés par ceux de l\u2019annuaire.'); });
-    });
+    };
+    sirenInp.addEventListener('input', lookup);
+    // SIREN déjà saisi mais champs vides : on lance la recherche dès l'ouverture ; sinon on affiche l'indication.
+    const digits0 = sirenInp.value.replace(/\D/g, '');
+    const someEmpty = Object.keys(map).some(key => { const el = grab(key); return el && !String(el.value || '').trim(); });
+    if (digits0.length === 9 && someEmpty) lookup(); else slot.innerHTML = hintHtml;
   }
   // ---- Associés d'une SCI : une ligne par associé, nom + pourcentage (stocké en texte « Nom — 50 % ») ----
   function parseAssocies(txt){
@@ -4271,7 +4277,7 @@ const menuToggle = document.getElementById('menu-toggle');
         box.innerHTML = r.associes.map(n => assocRowHtml({ nom: n, holding: null, pct: '' })).join('');
         box.dispatchEvent(new Event('input', { bubbles: true }));
         return r.associes.length + ' associé' + (r.associes.length > 1 ? 's' : '') + ' ajouté' + (r.associes.length > 1 ? 's' : '') + ' (pourcentages à saisir).';
-      });
+      }, 'Saisissez le SIREN (9 chiffres) : l\u2019adresse du siège, le gérant, la date de création et les associés se remplissent automatiquement.');
       const assocBox = document.getElementById('assoc-rows');
       if (assocBox) {
         const collect = () => [...assocBox.querySelectorAll('.assoc-row')].map(r => ({ nom: r.querySelector('.assoc-nom').value.trim(), holding: r.querySelector('.assoc-ish').checked ? r.querySelector('.assoc-holdnom').value.trim() : null, pct: r.querySelector('.assoc-pct').value.trim() }));
@@ -5020,7 +5026,7 @@ const menuToggle = document.getElementById('menu-toggle');
       }
 
       if (openTab === 'location' && tabEditMode) {
-        bindSirenAutofill(document.querySelector('[data-f="locataire_siren"]'), document.getElementById('loc-siren-slot'), 'data-f', { locataire_nom: 'nom', locataire_contact: 'adresse_siege' });
+        bindSirenAutofill(document.querySelector('[data-f="locataire_siren"]'), document.getElementById('loc-siren-slot'), 'data-f', { locataire_nom: 'nom', locataire_contact: 'adresse_siege' }, null, 'Saisissez le SIREN (9 chiffres) : la raison sociale et l\u2019adresse se remplissent automatiquement.');
       }
       if (openTab === 'generation') {
         document.querySelectorAll('.gen-type-chip').forEach(b => b.addEventListener('click', () => { genDocType = b.dataset.genType; genMessage=''; genDraftUrl=null; render(); }));
