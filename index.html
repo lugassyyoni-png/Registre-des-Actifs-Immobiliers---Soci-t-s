@@ -462,6 +462,32 @@ html, body {
 #sci-app .sci-rail { height: 2px; background: #CDBF98; }
 #sci-app .sci-mail { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid #EFE6CF; font-size: 14px; }
 #sci-app .sci-mail:first-of-type { border-top: none; padding-top: 0; }
+#sci-app .sci-tree.stack .sci-cols { flex-direction: column; gap: 10px; }
+#sci-app .sci-tree.stack .sci-col { flex-direction: row; flex-wrap: nowrap; justify-content: flex-start; align-items: center; gap: 0; padding: 0; }
+#sci-app .sci-tree.stack .sci-col .sci-vline { width: 12px; height: 2px; flex-shrink: 0; }
+#sci-app .sci-tree.stack .sci-col .sci-vline:nth-last-child(3) { flex: 1 1 12px; width: auto; }
+#sci-app .sci-tree.stack .sci-col .sci-node { font-size: 13px; padding: 7px 10px; flex: 0 1 auto; }
+#sci-app .sci-tree.stack .sci-col .sci-vline:last-child { display: none; }
+#sci-app .sci-tree.stack .sci-rail { display: none; }
+@media (max-width: 560px) {
+  #sci-app .sci-tree.stack-m .sci-cols { flex-direction: column; gap: 10px; }
+  #sci-app .sci-tree.stack-m .sci-col { flex-direction: row; flex-wrap: nowrap; justify-content: flex-start; align-items: center; gap: 0; padding: 0; }
+  #sci-app .sci-tree.stack-m .sci-col .sci-vline { width: 12px; height: 2px; flex-shrink: 0; }
+  #sci-app .sci-tree.stack-m .sci-col .sci-vline:nth-last-child(3) { flex: 1 1 12px; width: auto; }
+  #sci-app .sci-tree.stack-m .sci-col .sci-node { font-size: 13px; padding: 7px 10px; flex: 0 1 auto; }
+  #sci-app .sci-tree.stack-m .sci-col .sci-pct { font-size: 15px; padding: 1px 9px; flex-shrink: 0; }
+  #sci-app .sci-tree.stack-m .sci-col .sci-vline:last-child { display: none; }
+  #sci-app .sci-tree.stack-m .sci-rail { display: none; }
+}
+#sci-app .sci-assets { display: flex; flex-direction: column; gap: 10px; }
+#sci-app .pl-row.sci-asset { font-family: -apple-system, Helvetica, Arial, sans-serif; background: #FFFEFB; border: 1px solid #E7DAB0; border-radius: 14px; padding: 14px 16px; border-bottom: 1px solid #E7DAB0; gap: 14px; }
+#sci-app .pl-row.sci-asset:hover { background: #FBF6E8; }
+#sci-app .sci-asset-main { flex: 1; min-width: 0; }
+#sci-app .sci-asset-adr { font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 15px; font-weight: 600; color: #1C2333; }
+#sci-app .sci-asset-loc { font-size: 12.5px; color: #948B72; margin-top: 2px; }
+#sci-app .sci-asset-st { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: #6E6650; white-space: nowrap; }
+#sci-app .sci-asset-go { color: #B0A88F; font-size: 22px; line-height: 1; }
+@media (max-width: 560px) { #sci-app .sci-asset-st { font-size: 11.5px; } #sci-app .pl-row.sci-asset { padding: 12px 14px; gap: 10px; } }
 @media (max-width: 760px) { #sci-app .sci-hero { grid-template-columns: 1fr 1fr; } #sci-app .sci-node { font-size: 13px; padding: 8px 8px; } }
 
 #sci-app .gen-panel .gen-row { gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
@@ -3682,7 +3708,7 @@ html, body {
           <div class="sci-vline"></div>${r.pct ? `<div class="sci-pct">${esc(r.pct)} %</div><div class="sci-vline"></div>` : ''}</div>`).join('');
       const tot = assocTotalInfo(rows);
       detention = `<div class="bl-card"><div class="bl-t">Détention</div>${bar}
-        <div class="sci-tree"><div class="sci-cols">${cols}</div>
+        <div class="sci-tree${n >= 5 ? ' stack' : ''}${n >= 3 ? ' stack-m' : ''}"><div class="sci-cols">${cols}</div>
         ${n > 1 ? `<div class="sci-rail" style="width:${(n - 1) / n * 100}%;"></div>` : ''}
         <div class="sci-vline" style="height:18px;"></div>
         <div class="sci-node top">${esc(sci.nom)}</div></div>
@@ -3725,14 +3751,18 @@ html, body {
       <div class="panel">${identityContent}</div>
 
       ${sectionHeader('Actifs de la SCI')}
-      <div class="panel portfolio-list">
-        ${items.map(p => `
-          <div class="pl-row" data-goto="${p.id}">
-            ${p.photo_url ? `<img class="facade-thumb" src="${esc(p.photo_url)}" onerror="this.outerHTML='<div class=facade-thumb-empty></div>'">` : `<div class="facade-thumb-empty"></div>`}
-            <span class="index-status ${statusDot(computePaymentStatus(p).key)}"></span>
-            <span class="pl-name">${esc(propLabel(p))}</span>
-          </div>
-        `).join('') || emptyAddHtml('Aucun bien rattaché.', 'Ajouter un bien', 'add-prop')}
+      <div class="sci-assets">
+        ${items.map(p => {
+          const st = computePaymentStatus(p);
+          const adr = fmtCaps(p.adresse) || 'Nouveau bien';
+          const loc = [p.code_postal, fmtCaps(p.ville)].filter(Boolean).join(' ');
+          return `<div class="pl-row sci-asset" data-goto="${p.id}">
+            ${p.photo_url ? `<img class="facade-thumb" src="${esc(p.photo_url)}" onerror="this.remove()">` : ''}
+            <div class="sci-asset-main"><div class="sci-asset-adr">${esc(adr)}</div>${loc ? `<div class="sci-asset-loc">${esc(loc)}</div>` : ''}</div>
+            <span class="sci-asset-st"><span class="index-status ${statusDot(st.key)}"></span>${esc(st.label)}</span>
+            <span class="sci-asset-go">›</span>
+          </div>`;
+        }).join('') || `<div class="panel portfolio-list">${emptyAddHtml('Aucun bien rattaché.', 'Ajouter un bien', 'add-prop')}</div>`}
       </div>
 
       ${sciEditMode ? `
