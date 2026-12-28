@@ -442,6 +442,28 @@ html, body {
 #sci-app .gen-row input { width: 90px; }
 #sci-app .gen-copy { border: none; background: #1C2333; color: #FBF7EE; font-family: -apple-system, sans-serif; font-size: 12px; padding: 8px 14px; cursor: pointer; border-radius: 7px; }
 #sci-app .gen-note { font-family: -apple-system, sans-serif; font-size: 11px; color: #948B72; margin-top: 6px; }
+#sci-app .sci-hero { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 24px; }
+#sci-app .sci-hero .wide { grid-column: span 2; }
+#sci-app .sci-v { font-size: 16px; color: #1C2333; line-height: 1.35; }
+#sci-app .sci-v a { display: block; color: #8A6A2F; font-size: 12.5px; font-weight: 600; margin-top: 2px; text-decoration: none; }
+#sci-app .sci-bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: #EFE6CF; margin: 4px 0 10px; }
+#sci-app .sci-bar > div { height: 100%; }
+#sci-app .sci-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 13px; color: #6E6650; margin-bottom: 18px; }
+#sci-app .sci-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+#sci-app .sci-tree { margin: 6px auto 0; display: flex; flex-direction: column; align-items: center; }
+#sci-app .sci-cols { display: flex; width: 100%; }
+#sci-app .sci-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 0 6px; }
+#sci-app .sci-node { font-family: -apple-system, Helvetica, Arial, sans-serif; border: 1px solid #DCD2B8; background: #FFFEFB; border-radius: 12px; padding: 9px 14px; text-align: center; font-size: 14px; font-weight: 600; color: #1C2333; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+#sci-app .sci-node small { display: block; font-size: 11px; font-weight: 600; color: #8A6A2F; letter-spacing: .04em; text-transform: uppercase; margin-top: 2px; }
+#sci-app .sci-node.person { font-weight: 500; background: #FBF6E8; border-color: #E7DAB0; }
+#sci-app .sci-node.top { background: #1C2333; border-color: #1C2333; color: #FBF7EE; font-size: 16px; padding: 11px 26px; }
+#sci-app .sci-vline { width: 2px; height: 22px; background: #CDBF98; }
+#sci-app .sci-pct { font-family: 'Fraunces', Georgia, serif; font-size: 17px; font-weight: 600; color: #8A6A2F; background: #FFFDF7; border: 1px solid #E7DAB0; border-radius: 999px; padding: 2px 12px; margin: 0; }
+#sci-app .sci-rail { height: 2px; background: #CDBF98; }
+#sci-app .sci-mail { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid #EFE6CF; font-size: 14px; }
+#sci-app .sci-mail:first-of-type { border-top: none; padding-top: 0; }
+@media (max-width: 760px) { #sci-app .sci-hero { grid-template-columns: 1fr 1fr; } #sci-app .sci-node { font-size: 13px; padding: 8px 8px; } }
+
 #sci-app .gen-panel .gen-row { gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 #sci-app .gen-panel .gen-row select { font-size: 13.5px; padding: 8px 30px 8px 12px; border-radius: 8px; appearance: none; -webkit-appearance: none; color: #1C2333; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23948B72' stroke-width='1.8'/></svg>"); background-repeat: no-repeat; background-position: right 11px center; }
 #sci-app .gen-panel .id-card { margin-top: 0; margin-bottom: 16px; }
@@ -3625,6 +3647,52 @@ html, body {
     `;
   }
 
+
+  // ---- Fiche SCI en lecture : identité, schéma de détention, envoi des documents, notes ----
+  function sciViewHtml(sci){
+    const cp = v => `<button type="button" class="copy-field-btn" data-copy-value="${esc(v)}" data-copy-label="Copier" title="Copier" style="border:1px solid #DCD2B8; background:#FFFEFB; cursor:pointer; font-size:12px; color:#1C2333; padding:4px 10px; border-radius:7px;">Copier</button>`;
+    const sirenD = String(sci.siren || '').replace(/\D/g, '');
+    const sirenTxt = sirenD.length === 9 ? sirenD.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') : String(sci.siren || '').trim();
+    const dash = '<span style="color:#B0A88F;">—</span>';
+    const hero = `<div class="bl-card"><div class="bl-t">Identité</div><div class="sci-hero">
+        <div><div class="bl-l">SIREN</div><div class="sci-v">${sirenTxt ? esc(sirenTxt) : dash}${sirenD.length === 9 ? `<a href="https://www.pappers.fr/entreprise/${sirenD}" target="_blank" rel="noopener">Voir sur Pappers ↗</a>` : ''}</div></div>
+        <div><div class="bl-l">Créée le</div><div class="sci-v">${sci.date_creation ? new Date(sci.date_creation).toLocaleDateString('fr-FR') : dash}</div></div>
+        <div class="wide"><div class="bl-l">Siège</div><div class="sci-v">${esc(sci.adresse_siege) || dash}</div></div>
+        <div class="wide"><div class="bl-l">Gérant</div><div class="sci-v">${esc(sci.gerant) || dash}</div></div>
+      </div></div>`;
+    // Détention
+    const rows = parseAssocies(sci.associes);
+    const colors = ['#B08D57', '#1C2333', '#2E6B48', '#8A6A2F', '#6E6650', '#C9711F'];
+    let detention;
+    if (!rows.length) {
+      detention = `<div class="bl-card"><div class="bl-t">Détention</div><div style="color:#948B72; font-size:14px;">Aucun associé saisi. Cliquez sur « Modifier » pour les ajouter.</div></div>`;
+    } else {
+      const pctNum = r => { const v = parseFloat(String(r.pct).replace(',', '.')); return isNaN(v) ? 0 : v; };
+      const hasPct = rows.some(r => String(r.pct).trim() !== '');
+      const label = r => r.holding || r.nom;
+      const bar = hasPct ? `<div class="sci-bar">${rows.map((r, i) => `<div style="width:${pctNum(r)}%; background:${colors[i % colors.length]};" title="${esc(label(r))}"></div>`).join('')}</div>
+        <div class="sci-legend">${rows.map((r, i) => `<span><i style="background:${colors[i % colors.length]};"></i>${esc(label(r))} <b>${r.pct ? esc(r.pct) + ' %' : ''}</b></span>`).join('')}</div>` : '';
+      const n = rows.length;
+      const cols = rows.map(r => `<div class="sci-col">
+          ${r.holding ? `<div class="sci-node person">${esc(r.nom)}</div><div class="sci-vline"></div><div class="sci-node">${esc(r.holding)}<small>Holding</small></div>` : `<div class="sci-node person">${esc(r.nom)}</div>`}
+          <div class="sci-vline"></div>${r.pct ? `<div class="sci-pct">${esc(r.pct)} %</div><div class="sci-vline"></div>` : ''}</div>`).join('');
+      const tot = assocTotalInfo(rows);
+      detention = `<div class="bl-card"><div class="bl-t">Détention</div>${bar}
+        <div class="sci-tree"><div class="sci-cols">${cols}</div>
+        ${n > 1 ? `<div class="sci-rail" style="width:${(n - 1) / n * 100}%;"></div>` : ''}
+        <div class="sci-vline" style="height:18px;"></div>
+        <div class="sci-node top">${esc(sci.nom)}</div></div>
+        ${tot.txt && !tot.ok ? `<div style="margin-top:12px; font-size:12.5px; color:#C9711F;" class="sans">${esc(tot.txt)}</div>` : ''}</div>`;
+    }
+    // Envoi
+    const ccs = String(sci.email_cc || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
+    const envoi = (sci.email_envoi || ccs.length) ? `<div class="bl-card"><div class="bl-t">Envoi des documents</div>
+        <div class="sci-mail"><span><span class="bl-l" style="display:block;">Envoyé depuis</span><b>${sci.email_envoi ? esc(sci.email_envoi) : dash}</b></span>${sci.email_envoi ? cp(sci.email_envoi) : ''}</div>
+        ${ccs.length ? `<div style="border-top:1px solid #EFE6CF; padding-top:10px;"><span class="bl-l" style="display:block; margin-bottom:4px;">En copie</span>${ccs.map(m => `<div class="sci-mail" style="padding:5px 0; border-top:none;"><b>${esc(m)}</b>${cp(m)}</div>`).join('')}</div>` : ''}
+      </div>` : '';
+    const notes = String(sci.notes || '').trim() ? `<div class="bl-card"><div class="bl-t">Notes</div><div style="font-size:14px; line-height:1.55; white-space:pre-wrap;">${esc(sci.notes)}</div></div>` : '';
+    return `<div style="display:flex; flex-direction:column; gap:14px;">${hero}${detention}${envoi}${notes}</div>`;
+  }
   function renderSciPanel(sci){
     const items = properties.filter(p => p.sci_id === sci.id);
 
@@ -3637,20 +3705,7 @@ html, body {
       <div class="row"><div class="k">Emails en copie (CC)</div><div class="v"><input data-sf="email_cc" value="${esc(sci.email_cc)}" placeholder="ex. kevin@..., benjamin@..."></div></div>
       <div class="row"><div class="k">Associés</div><div class="v">${assocEditorHtml(sci.associes)}</div></div>
       <div class="row"><div class="k">Notes</div><div class="v"><textarea data-sf="notes" placeholder="Notes libres sur la SCI">${esc(sci.notes)}</textarea></div></div>
-    ` : `
-      <div class="id-card">
-        <div class="id-field"><div class="id-label">SIREN</div><div class="id-value">${esc(sci.siren)||'—'}</div></div>
-        <div class="id-field"><div class="id-label">Adresse du siège</div><div class="id-value">${esc(sci.adresse_siege)||'—'}</div></div>
-        <div class="id-field"><div class="id-label">Gérant</div><div class="id-value">${esc(sci.gerant)||'—'}</div></div>
-        <div class="id-field"><div class="id-label">Date de création</div><div class="id-value">${sci.date_creation ? new Date(sci.date_creation).toLocaleDateString('fr-FR') : '—'}</div></div>
-        <div class="id-field"><div class="id-label">Email d'envoi</div><div class="id-value">${esc(sci.email_envoi)||'—'}</div></div>
-        <div class="id-field"><div class="id-label">Emails en copie</div><div class="id-value">${esc(sci.email_cc)||'—'}</div></div>
-      </div>
-      ${sectionHeader('Associés')}
-      ${assocViewHtml(sci.associes)}
-      ${sectionHeader('Notes')}
-      <div class="id-text">${esc(sci.notes)||'—'}</div>
-    `;
+    ` : sciViewHtml(sci);
 
     return `
       <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
