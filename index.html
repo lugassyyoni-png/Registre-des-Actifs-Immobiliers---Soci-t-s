@@ -1548,21 +1548,24 @@ html, body {
     const j = await r.json();
     const x = (j.results || []).find(e => String(e.siren) === siren);
     if (!x) return null;
-    const gerants = (x.dirigeants || []).filter(d => /g[ée]rant/i.test(d.qualite || '')).map(d => {
+    const dirName = d => {
       if (d.denomination) return d.denomination;
       const pre = String(d.prenoms || '').split(/[ ,]+/)[0];
       return [fmtCaps(pre), fmtCaps(String(d.nom || '').replace(/\s*\(.*\)\s*$/, ''))].filter(Boolean).join(' ');
-    });
+    };
+    const gerants = (x.dirigeants || []).filter(d => /g[ée]rant/i.test(d.qualite || '')).map(dirName);
+    const associes = (x.dirigeants || []).filter(d => /associ|actionnaire/i.test(d.qualite || '') && !/g[ée]rant/i.test(d.qualite || '')).map(dirName).filter(Boolean);
     return {
       nom: x.nom_complet || x.nom_raison_sociale || '',
       siren: fmtSiren(siren),
       adresse_siege: fmtCaps((x.siege && x.siege.adresse) || ''),
       gerant: gerants.join(', '),
+      associes,
       date_creation: /^\d{4}-\d{2}-\d{2}$/.test(x.date_creation || '') ? x.date_creation : ''
     };
   }
   // Saisie d'un SIREN : l'annuaire public remplit tout seul les champs vides (jamais d'écrasement sans clic).
-  function bindSirenAutofill(sirenInp, slot, attr, map){
+  function bindSirenAutofill(sirenInp, slot, attr, map, onResult){
     if (!sirenInp || !slot) return;
     const box = (bg, bd, col, inner) => `<div class="sans" style="margin-top:8px; padding:10px 12px; background:${bg}; border:1px solid ${bd}; border-radius:10px; font-size:13px; color:${col}; line-height:1.45;">${inner}</div>`;
     const grab = key => document.querySelector('[' + attr + '="' + key + '"]');
@@ -1585,7 +1588,8 @@ html, body {
         if (!String(el.value || '').trim()) setF(key, val);
         else if (String(el.value).trim() !== String(val).trim()) conflicts.push([key, val]);
       });
-      let html = `✓ Rempli depuis l\u2019annuaire : <b>${esc(r.nom)}</b>`;
+      const extra = onResult ? onResult(r) : '';
+      let html = `✓ Rempli depuis l\u2019annuaire : <b>${esc(r.nom)}</b>${extra ? '<br><span style="font-size:12px;">' + extra + '</span>' : ''}`;
       if (conflicts.length) html += `<div style="margin-top:6px;">Certains champs étaient déjà remplis et n\u2019ont pas été touchés. <button type="button" id="siren-replace" style="border:1px solid #2E6B48; background:#FFFEFB; color:#2E6B48; font-size:12.5px; padding:5px 12px; border-radius:8px; cursor:pointer; margin-left:4px;">Les remplacer</button></div>`;
       slot.innerHTML = box('#E4F0E7', '#BFD8C6', '#2E6B48', html);
       const rep = document.getElementById('siren-replace');
@@ -4259,7 +4263,15 @@ const menuToggle = document.getElementById('menu-toggle');
         el.addEventListener('input', () => { sci[el.dataset.sf] = el.value; scheduleSave(); });
         el.addEventListener('blur', () => { save(); });
       });
-      bindSirenAutofill(document.querySelector('[data-sf="siren"]'), document.getElementById('sci-siren-slot'), 'data-sf', { adresse_siege: 'adresse_siege', gerant: 'gerant', date_creation: 'date_creation' });
+      bindSirenAutofill(document.querySelector('[data-sf="siren"]'), document.getElementById('sci-siren-slot'), 'data-sf', { adresse_siege: 'adresse_siege', gerant: 'gerant', date_creation: 'date_creation' }, r => {
+        const box = document.getElementById('assoc-rows');
+        if (!box || !r.associes || !r.associes.length) return '';
+        const vides = [...box.querySelectorAll('.assoc-row')].every(row => !row.querySelector('.assoc-nom').value.trim() && !row.querySelector('.assoc-pct').value.trim());
+        if (!vides) return 'Associés trouvés mais déjà saisis, non modifiés.';
+        box.innerHTML = r.associes.map(n => assocRowHtml({ nom: n, holding: null, pct: '' })).join('');
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        return r.associes.length + ' associé' + (r.associes.length > 1 ? 's' : '') + ' ajouté' + (r.associes.length > 1 ? 's' : '') + ' (pourcentages à saisir).';
+      });
       const assocBox = document.getElementById('assoc-rows');
       if (assocBox) {
         const collect = () => [...assocBox.querySelectorAll('.assoc-row')].map(r => ({ nom: r.querySelector('.assoc-nom').value.trim(), holding: r.querySelector('.assoc-ish').checked ? r.querySelector('.assoc-holdnom').value.trim() : null, pct: r.querySelector('.assoc-pct').value.trim() }));
