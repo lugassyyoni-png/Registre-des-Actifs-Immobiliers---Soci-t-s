@@ -1618,6 +1618,7 @@ html, body {
     return m ? m[0].slice(0, 9) : '';
   }
   function fmtSiren(s){ return String(s).replace(/(\d{3})(?=\d)/g, '$1 ').trim(); }
+  const titreNom = n => String(n || '').toLowerCase().replace(/(^|[\s'\u2019-])([a-z\u00e0-\u00ff])/g, (m, a, b) => a + b.toUpperCase());
   async function fetchSciFromRegistry(siren){
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 10000);
     let r;
@@ -1633,13 +1634,33 @@ html, body {
       return [fmtCaps(pre), fmtCaps(String(d.nom || '').replace(/\s*\(.*\)\s*$/, ''))].filter(Boolean).join(' ');
     };
     const gerants = (x.dirigeants || []).filter(d => /g[ée]rant/i.test(d.qualite || '')).map(dirName);
-    const associes = (x.dirigeants || []).filter(d => /associ|actionnaire/i.test(d.qualite || '') && !/g[ée]rant/i.test(d.qualite || '')).map(dirName).filter(Boolean);
+    let associes = (x.dirigeants || []).filter(d => /associ|actionnaire/i.test(d.qualite || '') && !/g[ée]rant/i.test(d.qualite || '')).map(dirName).filter(Boolean).map(n => ({ nom: n, holding: null }));
+    let gerantTxt = gerants.join(', ');
+    let sourceBodacc = '';
+    // L'annuaire public ne donne pas toujours les rôles : on lit l'annonce de création au BODACC (officiel, gratuit) via le backend.
+    if ((!gerantTxt || !associes.length) && window.GOOGLE_ID_TOKEN) {
+      try {
+        const ctl2 = new AbortController(); const to2 = setTimeout(() => ctl2.abort(), 15000);
+        let rr; try { rr = await fetch(BACKEND_URL, { method: 'POST', signal: ctl2.signal, body: JSON.stringify({ id_token: window.GOOGLE_ID_TOKEN, action: 'bodaccSociete', siren }) }); } finally { clearTimeout(to2); }
+        const dd = await rr.json();
+        // Personne physique : « Prénom Nom » en majuscule initiale ; société : nom gardé tel quel (sigles)
+        const lab = it => it.societe ? String(it.nom || '').trim() : titreNom(it.nom);
+        const derr = it => (Array.isArray(it.derriere) ? it.derriere : []).map(titreNom).join(', ');
+        if (dd && Array.isArray(dd.gerants) && dd.gerants.length && !gerantTxt) gerantTxt = dd.gerants.map(it => lab(it) + (it.societe && derr(it) ? ' (' + derr(it) + ')' : '')).join(', ');
+        if (dd && Array.isArray(dd.associes) && dd.associes.length && !associes.length) {
+          associes = dd.associes.map(it => it.societe ? { nom: derr(it), holding: lab(it) } : { nom: lab(it), holding: null });
+          const d = dd.source && dd.source.date ? dd.source.date.split('-').reverse().join('/') : '';
+          sourceBodacc = d ? 'annonce BODACC du ' + d : 'annonce BODACC';
+        }
+      } catch (e) { /* BODACC indisponible : on garde le comportement actuel */ }
+    }
     return {
       nom: x.nom_complet || x.nom_raison_sociale || '',
       siren: fmtSiren(siren),
       adresse_siege: fmtCaps((x.siege && x.siege.adresse) || ''),
-      gerant: gerants.join(', '),
+      gerant: gerantTxt,
       associes,
+      sourceBodacc,
       date_creation: /^\d{4}-\d{2}-\d{2}$/.test(x.date_creation || '') ? x.date_creation : ''
     };
   }
@@ -4426,9 +4447,9 @@ const menuToggle = document.getElementById('menu-toggle');
         if (!box || !r.associes || !r.associes.length) return '';
         const vides = [...box.querySelectorAll('.assoc-row')].every(row => !row.querySelector('.assoc-nom').value.trim() && !row.querySelector('.assoc-pct').value.trim());
         if (!vides) return 'Associés trouvés mais déjà saisis, non modifiés.';
-        box.innerHTML = r.associes.map(n => assocRowHtml({ nom: n, holding: null, pct: '' })).join('');
+        box.innerHTML = r.associes.map(a => assocRowHtml({ nom: a.nom, holding: a.holding, pct: '' })).join('');
         box.dispatchEvent(new Event('input', { bubbles: true }));
-        return r.associes.length + ' associé' + (r.associes.length > 1 ? 's' : '') + ' ajouté' + (r.associes.length > 1 ? 's' : '') + ' (pourcentages à saisir).';
+        return r.associes.length + ' associé' + (r.associes.length > 1 ? 's' : '') + ' ajouté' + (r.associes.length > 1 ? 's' : '') + (r.sourceBodacc ? ' d\u2019après l\u2019' + r.sourceBodacc + ' (à vérifier)' : '') + ' (pourcentages à saisir).';
       }, 'Saisissez le SIREN (9 chiffres) : l\u2019adresse du siège, le gérant, la date de création et les associés se remplissent automatiquement.');
       const assocBox = document.getElementById('assoc-rows');
       if (assocBox) {
